@@ -22,8 +22,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-HUD = Path(__file__).resolve().parent.parent / "design" / "hud"
-TESTS = HUD / "tests"
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / "tests"
 LONGEST_FILE = 40 * 60      # seconds. A single test already ends itself earlier (tests/limits.py).
 LINES_IN_LOG = 25           # of what pytest says about a failed test
 LONGEST_START = 100         # seconds. After 60, Jarvis itself writes down what it is doing.
@@ -67,8 +67,8 @@ def share(number: int, of: int) -> list[Path]:
 
 
 def fetch_models() -> int:
-    for model in json.loads((HUD / "installer" / "models.json").read_text(encoding="utf-8")):
-        file = HUD / "models" / model["file"]
+    for model in json.loads((ROOT / "installer" / "models.json").read_text(encoding="utf-8")):
+        file = ROOT / "models" / model["file"]
         if not file.exists():
             file.parent.mkdir(parents=True, exist_ok=True)
             print("fetching", model["file"], flush=True)
@@ -84,7 +84,7 @@ def run_check(out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "JARVIS_DRY_RUN": "1", "JARVIS_HIDDEN": "1", "JARVIS_DATA_DIR": str(out.resolve() / "root"), "PYTHONUTF8": "1"}
     try:
-        done = subprocess.run([sys.executable, "-m", "jarvis", "--check"], cwd=HUD, env=env, stdout=subprocess.PIPE,
+        done = subprocess.run([sys.executable, "-m", "jarvis", "--check"], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=600)
         text = done.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired as late:
@@ -116,7 +116,7 @@ def start(out: Path) -> int:
                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
         began, page = time.monotonic(), ""
         with (root / "errors.txt").open("wb") as errors:
-            jarvis = subprocess.Popen([sys.executable, "-m", "jarvis"], cwd=HUD, env=env, stdin=subprocess.DEVNULL, stdout=errors, stderr=errors)
+            jarvis = subprocess.Popen([sys.executable, "-m", "jarvis"], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=errors, stderr=errors)
             while not page and jarvis.poll() is None and time.monotonic() - began < LONGEST_START:
                 time.sleep(0.5)
                 page = page_at(port)
@@ -159,7 +159,7 @@ def run_tests(number: int, of: int, out: Path) -> int:
         with (out / f"{file.stem}.txt").open("wb") as output:
             command = [sys.executable, "-m", "pytest", "-q", "-o", "junit_logging=system-out", f"--junitxml={out / file.stem}.xml", str(file)]
             try:
-                code = subprocess.run(command, cwd=HUD, stdout=output, stderr=subprocess.STDOUT, timeout=LONGEST_FILE).returncode
+                code = subprocess.run(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, timeout=LONGEST_FILE).returncode
                 ended = f"exit code {code & 0xFFFFFFFF:#x}"
             except subprocess.TimeoutExpired:
                 ended = f"stopped after {LONGEST_FILE // 60} minutes"

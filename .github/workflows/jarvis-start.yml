@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "design/hud/jarvis/**"
-      - "design/hud/requirements.txt"
+      - "jarvis/**"
+      - "requirements.txt"
       - ".github/checkup.py"
       - ".github/workflows/jarvis-start.yml"
 
@@ -29,19 +29,19 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: design/hud/requirements.txt
+          cache-dependency-path: requirements.txt
       - name: Install what Jarvis needs
         shell: bash
         run: |
-          python -m venv design/hud/.venv
-          design/hud/.venv/Scripts/python.exe -m pip install -q -r design/hud/requirements.txt
+          python -m venv .venv
+          .venv/Scripts/python.exe -m pip install -q -r requirements.txt
       - uses: actions/cache@v5
         with:
-          path: design/hud/models
-          key: models-${{ hashFiles('design/hud/installer/models.json') }}
+          path: models
+          key: models-${{ hashFiles('installer/models.json') }}
       - name: Fetch the speech models
         shell: bash
-        run: design/hud/.venv/Scripts/python.exe .github/checkup.py models
+        run: .venv/Scripts/python.exe .github/checkup.py models
       - name: Start Jarvis
         shell: bash
-        run: design/hud/.venv/Scripts/python.exe .github/checkup.py start "$RUNNER_TEMP/results"
+        run: .venv/Scripts/python.exe .github/checkup.py start "$RUNNER_TEMP/results"
