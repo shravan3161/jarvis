@@ -51,6 +51,8 @@ class DryRunPc:
 
     def open_app(self, app: AppEntry) -> None:
         self._note("open_app", app=app.name)
+        handle = max((window.handle for window in self._windows), default=0) + 1
+        self._windows.append(WindowInfo(handle, app.name, f"{app.name.lower()}.exe", app.name))
 
     def windows(self) -> list[WindowInfo]:
         self._note("windows")
@@ -60,6 +62,10 @@ class DryRunPc:
         """Notepad stays open, as if it asked whether to save."""
         self._note("close_window", handle=handle)
         self._windows = [window for window in self._windows if window.handle != handle or window is NOTEPAD]
+
+    def bring_to_front(self, handle: int) -> bool:
+        self._note("bring_to_front", handle=handle)
+        return True
 
     def open_url(self, url: str) -> None:
         self._note("open_url", url=url)

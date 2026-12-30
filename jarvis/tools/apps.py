@@ -58,6 +58,7 @@ BROWSERS = {
     "opera.exe": "opera",
 }
 CLOSING_SECONDS = 3.0
+OPENING_SECONDS = 5.5
 LOOK_EVERY = 0.2
 TOO_LONG = (
     f"This draft is too long for a web address, which can have {LONGEST_ADDRESS} characters. Shorten it. Or leave the "
@@ -134,9 +135,19 @@ def tools(s: Services) -> list[Any]:
                 "Ask the owner which one, or use the full name."
             )
         s.token.check()
-        s.pc.open_app(found[0])
+        app = found[0]
+        if windows := _windows_of_app(app.name, s.pc.windows()):
+            if s.pc.bring_to_front(windows[0].handle):
+                return f"{app.name} was already open — brought it to the front."
+            return f"{app.name} was already open, but Windows didn't let Jarvis bring it to the front."
+        s.pc.open_app(app)
         s.apps.opened_at = time.monotonic()
-        return f"Opened {found[0].name}."
+        window = _new_window(s, app.name)
+        if window is None:
+            return f"Started {app.name}, but its window hasn't appeared yet."
+        if s.pc.bring_to_front(window.handle):
+            return f"Opened {app.name} and brought it to the front."
+        return f"Opened {app.name}, but Windows didn't let Jarvis bring it to the front."
 
     @tool
     def close_app(name: str) -> str:
@@ -266,6 +277,40 @@ def _draft_card(draft: Draft, ruling: Ruling, level: Level) -> Card:
 def _has_tabs(window: WindowInfo) -> bool:
     end = BROWSERS.get(window.program.lower())
     return end is not None and plain(window.title).endswith(end)
+
+
+def _windows_of_app(name: str, windows: list[WindowInfo]) -> list[WindowInfo]:
+    """The windows of an installed app, the one that was in front last first.
+
+    Stricter than for close_app, where the owner may mean a page or a document: Notepad with "Word list.txt" isn't Word,
+    and neither is WordPad.
+    """
+    wanted = set(plain(name).split())
+
+    def shares_words(window: WindowInfo) -> bool:
+        names = (window.program.rpartition(".")[0], window.description)
+        return any(words and (wanted <= words or words <= wanted) for words in (set(plain(n).split()) for n in names))
+
+    if found := windows_of_program(name, [window for window in windows if shares_words(window)]):
+        return found
+    # Windows runs Store apps and File Explorer under other names, but their titles are or end with their own.
+    return [
+        window
+        for window in windows_with_title(name, windows)
+        if not _has_tabs(window) and f" {plain(window.title)}".endswith(f" {plain(name)}")
+    ]
+
+
+def _new_window(s: Services, name: str) -> WindowInfo | None:
+    """Waits for the window of an app that has just been started."""
+    until = time.monotonic() + OPENING_SECONDS
+    while True:
+        s.token.check()
+        if found := _windows_of_app(name, s.pc.windows()):
+            return found[0]
+        if time.monotonic() >= until:
+            return None
+        s.token.wait(LOOK_EVERY)
 
 
 def _are_closed(s: Services, handles: set[int]) -> bool:

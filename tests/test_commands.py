@@ -83,6 +83,14 @@ def test_an_app_that_is_installed_comes_before_its_page() -> None:
     assert wants("open google") == ("open_website", {"url": "https://www.google.com/"})
 
 
+def test_an_app_without_a_window_is_not_called_open() -> None:
+    command = command_in("open spotify", lambda name: "Spotify", NOW)
+    assert command
+    for result, is_true in (("Opened Spotify and brought it to the front.", True), ("Spotify was already open \u2014 brought it to the front.", True),
+                            ("Started Spotify, but its window hasn't appeared yet.", False)):
+        assert result.startswith(command.only_if) is is_true
+
+
 def test_the_time_in_words() -> None:
     for hour, minute, english, hindi in ((0, 0, "It's 12 AM.", "ठीक 12 बजे हैं।"), (12, 30, "It's 12:30 PM.", "12 बजकर 30 मिनट हुए हैं।"), (9, 5, "It's 9:05 AM.", "9 बजकर 5 मिनट हुए हैं।")):
         command = command_in("what time is it", find, NOW.replace(hour=hour, minute=minute))

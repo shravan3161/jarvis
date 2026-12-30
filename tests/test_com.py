@@ -186,11 +186,11 @@ def test_g04_the_apps_of_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 def test_g04_an_app_that_was_installed_since(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pc = FakePc(tmp_path / "recycled")
     bench = Bench(make_paths(tmp_path), pc)
-    assert bench.text("open_app", name="Word") == "Opened Word."
+    assert bench.text("open_app", name="Word") == "Opened Word and brought it to the front."
     pc.apps = [*pc.apps, AppEntry("Photoshop", "photoshop")]
     assert bench.failure("open_app", name="Photoshop").startswith("No installed app matches"), "a list that is younger than a minute is good enough"
     change_number(monkeypatch, "jarvis.tools.apps", 60, 0)
-    assert bench.text("open_app", name="Photoshop") == "Opened Photoshop."
+    assert bench.text("open_app", name="Photoshop") == "Opened Photoshop and brought it to the front."
 
 
 class Counted:
@@ -218,7 +218,7 @@ def test_g04_the_list_is_there_before_anybody_asks(jarvis: Callable[..., Jarvis]
     counted = Counted(monkeypatch)
     j = jarvis()
     wait_until(lambda: counted.readers, 15, "the list")
-    assert opened(j, "Spotify") == "Opened Spotify."
+    assert opened(j, "Word") == "Opened Word and brought it to the front."
     assert opened(j, "Photoshop").startswith("No installed app matches")
     assert counted.readers == ["load"]
 
@@ -228,7 +228,7 @@ def test_g04_asked_while_the_list_is_still_read(jarvis: Callable[..., Jarvis], m
     counted.does = lambda: time.sleep(3)
     j = jarvis()
     wait_until(lambda: counted.readers, 15, "the list")
-    assert opened(j, "Spotify") == "Opened Spotify."
+    assert opened(j, "Word") == "Opened Word and brought it to the front."
 
 
 def test_g04_no_list_in_the_background(jarvis: Callable[..., Jarvis], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -244,7 +244,7 @@ def test_g04_no_list_in_the_background(jarvis: Callable[..., Jarvis], monkeypatc
     wait_until(lambda: counted.readers, 15, "the list")
     time.sleep(0.5)
     assert not [e for e in j.events.all if e["type"] in ("problem", "notice", "hint")]
-    assert opened(j, "Spotify") == "Opened Spotify." and len(counted.readers) == 2
+    assert opened(j, "Word") == "Opened Word and brought it to the front." and len(counted.readers) == 2
 
 
 @pytest.mark.parametrize("answer, is_fault", [(0x80070490 - 2**32, False), (0x80004005 - 2**32, True)], ids=["no loudspeaker", "a fault"])

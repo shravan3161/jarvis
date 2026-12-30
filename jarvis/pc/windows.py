@@ -130,6 +130,16 @@ class WindowsPc:
         if not _user32.PostMessageW(wintypes.HWND(handle), WM_CLOSE, 0, 0) and ctypes.get_last_error() == ACCESS_DENIED:
             raise PcProblem("Windows doesn't let Jarvis close that window, because its program runs as administrator.")
 
+    def bring_to_front(self, handle: int) -> bool:
+        # Not at the top, because that module takes from this one.
+        from jarvis.hands import desk
+
+        if desk.front_window() != handle:
+            desk.bring_to_front(handle)
+        if desk.front_window() != handle:
+            desk.push_to_front(handle)
+        return desk.front_window() == handle
+
     def open_url(self, url: str) -> None:
         try:
             os.startfile(url)

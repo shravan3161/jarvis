@@ -39,6 +39,8 @@ class FakePc:
         self.clipboard: str | None = "copied"
         self.result = ChildResult(0, "fine", "", False, 0.5)
         self.at_sign_in = False
+        # Whether an app that is opened gets a window at once, and whether Windows lets one come to the front.
+        self.shows_windows = self.lets_to_front = True
         self._recycled = recycled
 
     def installed_apps(self) -> list[AppEntry]:
@@ -46,6 +48,8 @@ class FakePc:
 
     def open_app(self, app: AppEntry) -> None:
         self.calls.append(("open_app", app.name))
+        if self.shows_windows:
+            self.open_windows.append(WindowInfo(100 + len(self.calls), app.name, f"{app.app_id}.exe", app.name))
 
     def windows(self) -> list[WindowInfo]:
         return list(self.open_windows)
@@ -53,6 +57,10 @@ class FakePc:
     def close_window(self, handle: int) -> None:
         self.calls.append(("close_window", handle))
         self.open_windows = [w for w in self.open_windows if w.handle != handle]
+
+    def bring_to_front(self, handle: int) -> bool:
+        self.calls.append(("bring_to_front", handle))
+        return self.lets_to_front
 
     def open_url(self, url: str) -> None:
         self.calls.append(("open_url", url))

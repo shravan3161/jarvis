@@ -419,6 +419,7 @@ class Pc(Protocol):
     def open_app(self, app: AppEntry) -> None: ...
     def windows(self) -> list[WindowInfo]: ...
     def close_window(self, handle: int) -> None: ...
+    def bring_to_front(self, handle: int) -> bool: ...  # also a minimised one; whether it is in front now
     def open_url(self, url: str) -> None: ...
     def open_path(self, path: Path) -> None: ...
     def volume(self) -> tuple[int, bool]: ...           # percent, muted
@@ -1364,7 +1365,7 @@ and any `</untrusted` inside it is rewritten as `<\/untrusted`.
 
 | Tool | Level | Activity label; detail | Result when done |
 |---|---|---|---|
-| `open_app` | ALLOW | Opening an app; name | `Opened {name}.` |
+| `open_app` | ALLOW | Opening an app; name | `Opened {name} and brought it to the front.`, `{name} was already open — brought it to the front.` or `Started {name}, but its window hasn't appeared yet.`; if Windows keeps the window behind another one, `Opened {name}, but Windows didn't let Jarvis bring it to the front.` or the same with `{name} was already open` |
 | `close_app` | ALLOW | Closing an app; name | `Closed {name}.` or `Asked {name} to close, but it is still open. It may be asking the owner to save something.` |
 | `open_website` | 5.2 | Opening a web page; host | `Opened {url} in the owner's browser.` |
 | `open_file` | 5.4 | Opening a file; path | `Opened {path}.` |
@@ -1434,7 +1435,7 @@ Failure texts (status `failed`):
 
 ### 4.6 How the tools work
 
-**open_app.** `installed_apps()` reads the folder `shell:AppsFolder` through comtypes (`CreateObject("Shell.Application").NameSpace("shell:AppsFolder").Items()`, `Name` and `Path` of each) and keeps the result. The thread `load` does that in the background as soon as brain and voice have loaded, so that the first "open Spotify" doesn't wait. When nothing matches and the list is over 60 s old, it is read again. **[tested]** with the processor held to 1.1 GHz it takes 3.4 to 4.3 s; `Get-StartApps` gave the same 148 entries after 8 to 12 s. Among them are web links and uninstallers, so entries whose id starts with `http` and names containing "uninstall" are left out. Compare names in lower case with everything but letters and digits turned into spaces. Take the best class that has any match: same name; one starts with the other; every asked word is in the name; `difflib` ratio of at least 0.8. One match, or several with the same name: open the first. Otherwise list them. Open with `os.startfile("shell:AppsFolder\\" + app_id)`.
+**open_app.** `installed_apps()` reads the folder `shell:AppsFolder` through comtypes (`CreateObject("Shell.Application").NameSpace("shell:AppsFolder").Items()`, `Name` and `Path` of each) and keeps the result. The thread `load` does that in the background as soon as brain and voice have loaded, so that the first "open Spotify" doesn't wait. When nothing matches and the list is over 60 s old, it is read again. **[tested]** with the processor held to 1.1 GHz it takes 3.4 to 4.3 s; `Get-StartApps` gave the same 148 entries after 8 to 12 s. Among them are web links and uninstallers, so entries whose id starts with `http` and names containing "uninstall" are left out. Compare names in lower case with everything but letters and digits turned into spaces. Take the best class that has any match: same name; one starts with the other; every asked word is in the name; `difflib` ratio of at least 0.8. One match, or several with the same name: open the first. Otherwise list them. If the app has a window already, bring that to the front and start nothing. Otherwise open it with `os.startfile("shell:AppsFolder\\" + app_id)`, look for its window every 0.2 s for up to 5.5 s, and bring it to the front.
 
 **close_app.** Looks at visible top-level windows with a title, without Jarvis's own and without the shell (window classes `Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`; closing those would shut Windows down). Compare the program's file name and description first; only when neither matches anything, look in the titles. When the title found is that of a normal browser window (it ends with the browser's name; an installed web app's doesn't), nothing is closed, because all its other tabs would go too. Post `WM_CLOSE` to every matching window, wait up to 3 s, then look again. Never end a process.
 

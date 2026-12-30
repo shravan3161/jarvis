@@ -27,7 +27,7 @@ from bench import Bench, change_number, dry_bench, real_bench, replace_tool, sai
 from fake_claude import GOOD_CODE
 from helpers import constant, exact, hold, junction, put, short_path, spec_tools, spec_types, squeeze, wait_until
 from jarvis.cancel import CancelToken
-from jarvis.pc.base import ChildResult, PcProblem, WindowInfo
+from jarvis.pc.base import AppEntry, ChildResult, PcProblem, WindowInfo
 from jarvis.pc.windows import WindowsPc
 from jarvis.safety.levels import Level
 from jarvis.skills.runner import SkillRun
@@ -1661,8 +1661,84 @@ def test_g04_reminders_that_are_refused(dry: Bench) -> None:
 @pytest.mark.parametrize("asked, opened", [("Spotify", "Spotify"), ("spotify!", "Spotify"), ("word", "Word"), ("Calc", "Calculator"), ("edge", "Microsoft Edge"),
                                            ("Spotfy", "Spotify"), ("studio code", "Visual Studio Code"), ("VISUAL-STUDIO 2022", "Visual Studio 2022")])
 def test_g04_open_app(dry: Bench, asked: str, opened: str) -> None:
-    assert dry.text("open_app", name=asked) == f"Opened {opened}."
+    dry.pc._windows.clear()
+    assert dry.text("open_app", name=asked) == f"Opened {opened} and brought it to the front."
     assert ("open_app", opened) in [(action, *args.values()) for action, args in dry_actions(dry)]
+
+
+def test_g04_open_app_that_is_open_already(real: Bench) -> None:
+    real.pc.apps = [AppEntry("Spotify", "spotify")]
+    assert real.text("open_app", name="spotify") == "Spotify was already open \u2014 brought it to the front."
+    real.pc.lets_to_front = False
+    assert real.text("open_app", name="spotify") == "Spotify was already open, but Windows didn't let Jarvis bring it to the front."
+    assert real.pc.calls == [("bring_to_front", 1)] * 2, "it isn't started once more"
+
+
+def test_g04_open_app_waits_for_the_window(real: Bench) -> None:
+    real.pc.shows_windows = False
+    window = WindowInfo(7, "Document1 - Word", "WINWORD.EXE", "Microsoft Word")
+    opens = threading.Timer(0.5, lambda: real.pc.open_windows.append(window))
+    opens.start()
+    assert real.text("open_app", name="Word") == "Opened Word and brought it to the front."
+    assert real.pc.calls == [("open_app", "Word"), ("bring_to_front", 7)]
+    assert time.monotonic() - real.services.apps.opened_at < 5
+
+
+def test_g04_open_app_that_shows_no_window(real: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    change_number(monkeypatch, "jarvis.tools.apps", 5.5, 0.3)
+    real.pc.shows_windows = False
+    assert real.text("open_app", name="Word") == "Started Word, but its window hasn't appeared yet."
+    assert real.pc.calls == [("open_app", "Word")]
+
+
+def test_g04_open_app_that_may_not_come_to_the_front(real: Bench) -> None:
+    real.pc.lets_to_front = False
+    assert real.text("open_app", name="Word") == "Opened Word, but Windows didn't let Jarvis bring it to the front."
+
+
+def test_g04_open_app_is_stopped_while_it_waits(real: Bench) -> None:
+    real.pc.shows_windows = False
+    token = CancelToken()
+    threading.Timer(0.3, token.cancel).start()
+    began = time.monotonic()
+    assert real.run("open_app", token, name="Word").status == "stopped"
+    assert time.monotonic() - began < 3 and real.pc.calls == [("open_app", "Word")]
+
+
+@pytest.mark.parametrize("app, title, program, description, is_it", [
+    ("Word", "Report - Word", "WINWORD.EXE", "Microsoft Word", True), ("Word", "Word list.txt - Notepad", "notepad.exe", "Notepad", False),
+    ("Word", "Document - WordPad", "wordpad.exe", "Windows WordPad", False), ("Word", "Crossword", "game.exe", "Game", False),
+    ("Spotify", "Spotify - Google Chrome", "chrome.exe", "Google Chrome", False), ("Google Chrome", "Spotify - Google Chrome", "chrome.exe", "Google Chrome", True),
+    ("Calculator", "Calculator", "ApplicationFrameHost.exe", "Application Frame Host", True),
+    ("File Explorer", "Downloads - File Explorer", "explorer.exe", "Windows Explorer", True)])
+def test_g04_open_app_knows_its_window(real: Bench, app: str, title: str, program: str, description: str, is_it: bool) -> None:
+    real.pc.apps, real.pc.open_windows = [AppEntry(app, "x")], [WindowInfo(1, title, program, description)]
+    real.text("open_app", name=app)
+    assert (("open_app", app) not in real.pc.calls) is is_it
+
+
+def test_g04_the_real_pc_brings_a_window_to_the_front(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gently first. Only when Windows doesn't let it, it is pushed."""
+    from jarvis.hands import desk
+
+    done: list[str] = []
+    front = [0]
+
+    def way(name: str, works: bool) -> None:
+        def go(handle: int) -> None:
+            done.append(name)
+            front[0] = handle if works else front[0]
+        monkeypatch.setattr(desk, name, go)
+
+    monkeypatch.setattr(desk, "front_window", lambda: front[0])
+    pc = WindowsPc(real_bench(tmp_path).paths)
+    for gentle, push, expected, ways in ((True, True, True, ["bring_to_front"]), (False, True, True, ["bring_to_front", "push_to_front"]),
+                                         (False, False, False, ["bring_to_front", "push_to_front"])):
+        done.clear()
+        front[0] = 0
+        way("bring_to_front", gentle)
+        way("push_to_front", push)
+        assert pc.bring_to_front(5) is expected and done == ways
 
 
 def test_g04_open_app_that_is_not_there(dry: Bench) -> None:

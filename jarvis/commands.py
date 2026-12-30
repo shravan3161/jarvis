@@ -31,13 +31,13 @@ class Command:
     """What the owner wants done or wants to know.
 
     tool: the one that does it, or "" if the line is the whole answer. line: what Jarvis says when it is done.
-    only_if: how the result has to begin for the line to be true.
+    only_if: how the result has to begin for the line to be true, or several ways.
     """
 
     line: Line
     tool: str = ""
     given: dict[str, Any] = field(default_factory=dict)
-    only_if: str = ""
+    only_if: str | tuple[str, ...] = ""
 
 
 @dataclass(frozen=True)
@@ -400,7 +400,9 @@ def _opens(said: _Said) -> Command | None:
     name = said.gaps["name"].strip()
     app, site = said.find_app(_apps_in_hindi().get(name, name)), _sites().get(name)
     if app and (not site or plain(app) == name):
-        return Command(OPENED.filled(name=app), "open_app", {"name": app})
+        # Its window may not have appeared yet.
+        is_open = ("Opened", f"{app} was already open")
+        return Command(OPENED.filled(name=app), "open_app", {"name": app}, only_if=is_open)
     return Command(OPENED.filled(name=site.name), "open_website", {"url": site.address}) if site else None
 
 
