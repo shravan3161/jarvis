@@ -17,9 +17,10 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from jarvis import log
 from jarvis.brain.history import Action, Conversation, replayable, tool_calls, visible_text
-from jarvis.brain.mind import BlockEnd, BlockStart, CallFailed, TextDelta
+from jarvis.brain.mind import BlockEnd, BlockStart, CallFailed, TextDelta, quick_model
 from jarvis.brain.problems import problem, problem_from
 from jarvis.brain.ready import Ready
+from jarvis.brain.route import LARGEST_TALK, is_small
 from jarvis.brain.sources import collect_sources
 from jarvis.brain.turn import Steps, Turn
 from jarvis.cancel import Cancelled, CancelToken
@@ -194,6 +195,11 @@ class Brain:
         self._at_once = at_once
         # The one of the running request. A new choice counts from the next one on.
         self.model = choice.model
+        # The one that the owner has chosen. What works beside the conversation, such as on a website, takes this one.
+        self.main_model = choice.model
+        # With "Auto" a cheap model may answer what is small, until it has once turned a request down.
+        self._may_be_quick = True
+        self._answers_a_question = False
         # Whether the last reply asks the owner something. What they say next may be the answer.
         self.has_asked = False
         self._choice = choice
@@ -346,7 +352,7 @@ class Brain:
     def _handle(self, request: _Request) -> None:
         started = time.monotonic()
         ended: Ended = "problem"
-        self.has_asked = False
+        self._answers_a_question, self.has_asked = self.has_asked, False
         try:
             self._speech.is_silent = bool(request.planned and not request.planned.is_heard)
             self._turn.start_request()
@@ -372,7 +378,7 @@ class Brain:
                 self._emit({"type": "hint", "text": STOPPED_HINT})
             return "stopped"
         try:
-            talk = self._prepare_talk()
+            talk = self._prepare_talk(request)
             text, attached = self._whole(talk, request)
             ended = self._do_at_once(talk, request)
             if ended:
@@ -460,16 +466,29 @@ class Brain:
     def _problem_from(self, talk: _Talk, failed: CallFailed) -> Problem:
         return problem_from(failed, first_call=not talk.had_reply, model=self.model)
 
-    def _prepare_talk(self) -> _Talk:
+    def _prepare_talk(self, request: _Request) -> _Talk:
         """The running conversation, or a new one. System prompt, tools and effort stay as they are then."""
-        self.model = self._choice.model
+        self.main_model = self._choice.model
         if self._talk and self.plain and self._talk.size > LONGEST_PLAIN:
             self._forget_talk()
             self._emit({"type": "hint", "text": VERY_LONG_HINT})
         if not self._talk:
             self._talk = _Talk(self._new_history(self._toolbox))
+        self.model = self._model_for(self._talk, request)
         self._talk.history.use(self.model)
         return self._talk
+
+    def _model_for(self, talk: _Talk, request: _Request) -> str:
+        """The one that the owner has chosen. With "Auto", a cheap one for a greeting or a short question of its own."""
+        belongs_to_more = request.attached or request.planned or request.goes_on or self._answers_a_question
+        if not self._is_auto or belongs_to_more or talk.size > LARGEST_TALK or not is_small(request.text):
+            return self.main_model
+        log.event("route", model=quick_model())
+        return quick_model()
+
+    @property
+    def _is_auto(self) -> bool:
+        return self._choice.is_auto and self._may_be_quick
 
     def _new_history(self, toolbox: ToolBox) -> Conversation:
         history = Conversation(
@@ -488,12 +507,18 @@ class Brain:
         if not toolbox:
             return None
         history = talk.history if talk else self._new_history(toolbox)
-        return replace(history.to_request(), model=self._choice.model)
+        # Reading ahead is most of what a short talk costs, so with "Auto" the strong model reads only when it has work.
+        return replace(history.to_request(), model=quick_model() if self._is_auto else self._choice.model)
 
     def _call(self, talk: _Talk, request: _Request) -> Reply:
         try:
             reply = self._send(talk, request)
         except CallFailed as failed:
+            if self.model != self.main_model and not request.replies and failed.code in TURNED_DOWN:
+                # The cheap model can't be used with this account, so the chosen one does everything until the next start.
+                self._may_be_quick, self.model = False, self.main_model
+                talk.history.use(self.model)
+                return self._call(talk, request)
             reply = self._send_to_model_before(talk, request, failed.code)
             if not reply:
                 if self.plain or self._problem_from(talk, failed).code != "first_bad_request":
@@ -539,7 +564,7 @@ class Brain:
         except CallFailed:
             talk.history.use(new)
             return None
-        self.model = old
+        self.model = self.main_model = old
         choice.turned_down(new)
         text = WENT_BACK.format(new=model_name(new), reason=TURNED_DOWN[code], old=model_name(old))
         self._emit({"type": "notice", "id": "model", "text": text, "action": "", "action_label": "", "link": ""})

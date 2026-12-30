@@ -217,6 +217,20 @@ def test_a_way_back_that_leads_nowhere_is_none(values: dict[str, Any]) -> None:
     assert now.before == "" and not now.is_new
 
 
+def test_auto_on_and_off() -> None:
+    now, saved = choice()
+    now.choose_auto()
+    now.choose_auto()
+    assert now.is_auto and now.model == OPUS and saved == [{"model_auto": True}], "the chosen model stays for the real work"
+    now.choose(OPUS)
+    assert not now.is_auto and now.model == OPUS and saved[-1] == {"model_auto": False}
+    now.choose_auto()
+    now.choose(SONNET)
+    assert not now.is_auto and (now.model, now.before) == (SONNET, OPUS)
+    again, _ = choice(model_auto=True)
+    assert again.is_auto
+
+
 # The whole app, with a made-up mind in place of Claude
 
 @pytest.fixture
@@ -381,8 +395,8 @@ def test_q20_the_list(app_with: Any) -> None:
     talk = app_with(mind)
     mind.slow.clear()
     talk.app.open_model_panel()
-    assert [m["name"] for m in last(talk)["models"]] == ["Opus 5.6", "Sonnet 5.6"] and last(talk)["message"] == "Getting the list..." and last(talk)["kind"] == "busy"
-    assert last(talk)["models"][0]["price"] == "About 13 cents to begin, then about 1 cent for a simple request."
+    assert [m["name"] for m in last(talk)["models"]] == ["Auto", "Opus 5.6", "Sonnet 5.6"] and last(talk)["message"] == "Getting the list..." and last(talk)["kind"] == "busy"
+    assert last(talk)["models"][1]["price"] == "About 13 cents to begin, then about 1 cent for a simple request."
     talk.app.close_model_panel()
     talk.app.open_model_panel()
     threads = [t.name for t in threading.enumerate()].count("model-panel")
@@ -395,7 +409,7 @@ def test_q20_the_list(app_with: Any) -> None:
     talk.app.open_model_panel()
     talk.events.wait(lambda: last(talk)["open"] and last(talk)["kind"] == "info", 5, "the list")
     # The one in use is always among them
-    assert [(m["id"], m["price"][:9]) for m in last(talk)["models"]] == [(FABLE, "About 26 "), ("claude-odd-1", "Its price"), (OPUS, "Its price")]
+    assert [(m["id"], m["price"][:9]) for m in last(talk)["models"][1:]] == [(FABLE, "About 26 "), ("claude-odd-1", "Its price"), (OPUS, "Its price")]
 
 
 def test_q21_and_q22_what_cannot_be_chosen(app_with: Any) -> None:

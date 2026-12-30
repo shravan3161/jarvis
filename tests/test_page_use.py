@@ -201,6 +201,22 @@ def test_steps(page: Page) -> None:
     assert len(seen) == 7, "every status has words of its own"
 
 
+def test_the_steps_of_a_task_that_is_over(page: Page) -> None:
+    step = lambda name, status, seconds: {"type": "step", "id": name, "label": f"Step {name}.", "detail": "", "status": status, "seconds": seconds}
+    over = [{"type": "reply_open", "time": "14:33"}, {"type": "reply_text", "text": "Done."}, {"type": "reply_close", "note": ""}]
+    send(page, step("a", "done", 1.2), step("b", "running", 0), *over)
+    assert "Step a." in text_of(page, "#steps"), "one of them still runs"
+    send(page, step("b", "done", 3.1), *over)
+    assert text_of(page, "#steps") == "Completed 2 steps · 4.3 s"
+    page.click("#steps .task button")
+    assert "Step a." in text_of(page, "#steps") and page.run('document.querySelector("#steps .task button").getAttribute("aria-expanded")') == "true"
+    page.click("#steps .task button")
+    send(page, step("c", "done", 1), step("d", "failed", 1))
+    assert text_of(page, "#steps").startswith("Completed 2 steps · 4.3 s Step c."), "a new task shows its own steps while it runs"
+    send(page, *over)
+    assert text_of(page, "#steps") == "Completed 2 steps · 4.3 s Completed 1 of 2 steps · 2.0 s"
+
+
 def test_the_page_keeps_200_turns_and_50_steps(page: Page) -> None:
     send(page, *[{"type": "user", "text": f"turn {n}.", "spoken": False, "time": "14:32"} for n in range(230)],
          *[{"type": "step", "id": f"s{n}", "label": f"step {n}.", "detail": "", "status": "done", "seconds": 1} for n in range(60)])
@@ -1196,4 +1212,6 @@ def test_the_owner_sees_a_whole_conversation(live: Callable[..., LivePage]) -> N
     words = text_of(page, "#log")
     assert re.search(r"(?i)^you \d\d:\d\d play note jarvis \d\d:\d\d I'll check the battery first\. Then I'll look at the memory\. The battery is fine, and so is the memory\.$",
                      words), words
+    assert text_of(page, "#steps").startswith("Completed 1 step ·")
+    page.click("#steps .task button")
     assert "Checking the PC" in text_of(page, "#steps")

@@ -56,6 +56,8 @@ class Follower {
     this.ownPlace = 0;
     this.follows = true;
     box.addEventListener("scroll", () => {
+      // Only what has something above it fades out at the top.
+      box.classList.toggle("scrolled", box.scrollTop > 1);
       if (box.scrollTop !== this.ownPlace) this.follows = box.scrollHeight - box.clientHeight - box.scrollTop < 4;
       showMoreBelow();
     });
@@ -165,6 +167,7 @@ function showState({state, word, hint}) {
   fans.word.textContent = word;
   get("hint").textContent = hint;
   giveSign();
+  if (state === "idle") foldSteps();
   if (state !== "listening" && state !== "speaking") hearNothing();
   drawLevel();
   showJob();
@@ -715,17 +718,51 @@ function showStep({id, label, detail, status, seconds}) {
     steps.set(id, step);
     if (steps.size > MOST_STEPS) {
       const [oldest] = steps.keys();
-      steps.get(oldest).row.remove();
+      const {row: gone, task} = steps.get(oldest);
+      gone.remove();
       steps.delete(oldest);
+      if (task && ![...steps.values()].some(other => other.task === task)) task.remove();
     }
   }
   const {row} = step;
+  step.seconds = seconds;
   row.dataset.status = Object.hasOwn(HOW, status) ? status : "done";
   row.querySelector(".name").textContent = label;
   row.querySelector(".how").textContent = HOW[status] ?? lasted(seconds);
   row.querySelector("small")?.remove();
   if (detail) row.append(make("small", "", detail));
   showJob();
+}
+
+function foldSteps() {
+  // A task has ended, so one line stands for all of its steps until the owner wants to see them.
+  const done = [...steps.values()].filter(step => !step.task);
+  if (!done.length || done.some(({row}) => ["running", "waiting"].includes(row.dataset.status))) return;
+  const good = done.filter(({row}) => row.dataset.status === "done").length;
+  const count = good === done.length ? `${good}` : `${good} of ${done.length}`;
+  const seconds = done.reduce((sum, step) => sum + (step.seconds || 0), 0);
+  const task = make("li", "task");
+  const button = makeButton("bare", "", () => showStepsOf(task, button.getAttribute("aria-expanded") !== "true"));
+  button.append(make("span", "mark"), make("span", "name", `Completed ${count} ${done.length === 1 ? "step" : "steps"} · ${lasted(seconds)}`));
+  task.dataset.status = good === done.length ? "done" : "failed";
+  task.append(button);
+  done[0].row.before(task);
+  for (const step of done) step.task = task;
+  showStepsOf(task, false);
+}
+
+function showStepsOf(task, open) {
+  const button = task.querySelector("button");
+  button.setAttribute("aria-expanded", open);
+  button.title = open ? "Hide the steps" : "Show the steps";
+  for (const step of steps.values()) if (step.task === task) step.row.hidden = !open;
+  if (open) {
+    // Otherwise the list would jump to its end with the next step that comes.
+    activity.follows = false;
+    task.scrollIntoView({block: "start"});
+  } else {
+    activity.follows = true;
+  }
 }
 
 function showRunningTimes() {
@@ -1212,7 +1249,10 @@ const actions = {
     reply?.turn.append(make("p", "note", text));
   },
   reply_break: endStretch,
-  reply_close: closeReply,
+  reply_close: event => {
+    closeReply(event);
+    foldSteps();
+  },
   reply_drop: () => {
     endStretch();
     reply?.turn.remove();

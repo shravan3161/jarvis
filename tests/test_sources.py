@@ -57,6 +57,15 @@ def test_a_page_without_a_title_shows_its_host() -> None:
         Source("www.a.example", "https://www.a.example/x"), Source("b.example", "https://b.example/")]
 
 
+def test_lists_of_abbreviations_come_last() -> None:
+    weak = [("W", "https://www.acronymfinder.com/SGI.html"), ("V", "https://allacronyms.com/SGI")]
+    assert collect_sources([reply(cited(*weak, A, B))]) == [Source(*A), Source(*B), *[Source(*w) for w in weak]]
+    pages = [(f"P{n}", f"https://p{n}.example/") for n in range(5)]
+    assert collect_sources([reply(searched(*weak, *pages))]) == [Source(*p) for p in pages], "with enough better pages they aren't shown at all"
+    assert collect_sources([reply(cited(*weak))]) == [Source(*w) for w in weak], "nothing better was found"
+    assert collect_sources([reply(cited(("N", "https://notallacronyms.com/"), A))])[0].title == "N"
+
+
 def test_errors_and_replies_without_the_web() -> None:
     wrong_search = {"type": "web_search_tool_result", "tool_use_id": "s", "content": {"type": "web_search_tool_result_error", "error_code": "unavailable"}}
     wrong_fetch = {"type": "web_fetch_tool_result", "tool_use_id": "f", "content": {"type": "web_fetch_tool_result_error", "error_code": "url_not_accessible"}}

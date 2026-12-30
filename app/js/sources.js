@@ -1,7 +1,9 @@
 // The web pages an answer rests on: what was quoted; if nothing was, what was read; if nothing was read, what was found.
+// Lists of what letters may stand for come behind every other page. The same as jarvis/brain/sources.py.
 
 const MOST_SOURCES = 8;
 const MOST_RESULTS = 5;
+const WEAK_HOSTS = ["acronymfinder.com", "allacronyms.com", "acronyms.thefreedictionary.com", "abbreviations.com"];
 
 export function sourcesOf(replies) {
   const blocks = replies.flatMap(reply => reply.content);
@@ -13,10 +15,12 @@ export function sourcesOf(replies) {
         sources.set(address.href, {title: String(title ?? "").trim() || address.host, url: address.href, host: address.host});
       }
     }
-    if (sources.size) return [...sources.values()].slice(0, most);
+    if (sources.size) return [...sources.values()].sort((a, b) => isWeak(a) - isWeak(b)).slice(0, most);
   }
   return [];
 }
+
+const isWeak = ({host}) => WEAK_HOSTS.some(weak => host === weak || host.endsWith(`.${weak}`));
 
 const quoted = block => block.type === "text" ? block.citations ?? [] : [];
 

@@ -126,6 +126,13 @@ def connect(key: str, base_url: str) -> Mind:
     return ClaudeClient(key, base_url)
 
 
+def quick_model() -> str:
+    """The cheapest model that is good enough for a greeting or a short question."""
+    from jarvis.brain.claude import prices
+
+    return prices.QUICK
+
+
 def cost_of(model: str, usage: dict[str, Any]) -> float:
     """Dollars for one call with these token counts. They have the names of those in Reply.usage."""
     from jarvis.brain.claude import prices

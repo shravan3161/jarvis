@@ -33,9 +33,14 @@
       gap: 1.4rem 3.2rem;
       padding: 0 2.4rem 1.2rem;
     }
-    #centre { grid-area: 1 / 2; }
+    /* The ring has the upper third, and less as soon as there is something to read. Both share one place with the
+       conversation, so that the boxes at the sides stay where they are. */
+    #hud { --ring: 31vh; }
+    &:has(#log:not(:empty)) #hud { --ring: max(15vh, 9rem); }
+    #centre { grid-area: 1 / 2 / 3 / 3; align-self: start; height: var(--ring); margin-bottom: calc(-1 * var(--ring)); transition: height .5s cubic-bezier(.3, 0, .2, 1); }
     #stage { --u: min(100cqh / 232, 100cqw / 232); left: 50%; top: 50%; }
-    #talk { grid-area: 2 / 2; }
+    /* Its height is what is left. A long conversation mustn't push the rows apart. */
+    #talk { grid-area: 1 / 2 / 3 / 3; margin-top: calc(var(--ring) + 1rem); height: 0; min-height: calc(100% - var(--ring) - 1rem); transition: margin-top .5s cubic-bezier(.3, 0, .2, 1), min-height .5s cubic-bezier(.3, 0, .2, 1); }
     #left { grid-area: 1 / 1; }
     #weather { grid-area: 2 / 1; align-self: start; }
     #rail { grid-area: 2 / 1; align-self: end; }
@@ -147,7 +152,7 @@
 
   /* A long conversation gets the place of the reactor too. */
   [data-view="calm"] body.large {
-    #talk { grid-area: 1 / 2 / 3 / 3; padding: 0; background: none; box-shadow: none; }
+    #talk { margin-top: 0; min-height: 100%; padding: 0; background: none; box-shadow: none; }
     #centre { visibility: hidden; }
     :is(#weather, #project) { visibility: visible; }
   }

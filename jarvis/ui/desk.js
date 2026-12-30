@@ -8,6 +8,8 @@ const LEAST_TRAFFIC = 20 * 1024;
 const SURE_FOR = 4000;
 const SLIDES_EVERY = 120;
 const HIGH = 90;
+// The processor and the memory warn in two steps.
+const [WARM, HOT] = [75, 85];
 const FULL_DISK = 90;
 const NOTE_SAVED_AFTER = 700;
 // Below these, a gauge that compares with the highest value so far stays low.
@@ -249,7 +251,9 @@ function showGauges({cpu, cores, ghz, memory, swap, net, disk: diskNow, battery,
 function showLoad(id, percent) {
   const line = get(id);
   line.style.setProperty("--at", `${percent}%`);
-  line.classList.toggle("high", percent >= HIGH);
+  const warns = id === "cpu" || id === "ram";
+  line.classList.toggle("high", percent >= (warns ? WARM : HIGH));
+  line.classList.toggle("critical", warns && percent >= HOT);
 }
 
 function partOfMost(values, least) {
@@ -902,11 +906,14 @@ function showIcon({id, picture: data}) {
   }
 }
 
+// What is too long for the dock. What opens is still the app itself.
+const SHORT_NAMES = {"Visual Studio Code": "VS Code"};
+
 function showFavourites() {
   // The way to talk stands in the middle, all apps at the end.
   const apps = chosen.favourites.map(({id, name}, n) => {
     // The maker's name says nothing here, and would leave no room for what does.
-    const short = name.replace(/^(Microsoft Office|Microsoft|Google|Adobe) (?=\S)/, "");
+    const short = SHORT_NAMES[name] ?? name.replace(/^(Microsoft Office|Microsoft|Google|Adobe) (?=\S)/, "");
     return dockItem(`Open ${name}`, short, appIcon(id), ORBITS[n], () => ask("desk", "open_app", id));
   });
   const talkTo = dockItem("Click and talk (Ctrl+Space)", "Talk", drawing("i-mic"), [[42, 6, 10, 80], [42, 6, 100, 170], [42, 6, 190, 260], [42, 6, 280, 350]], speakUp);
@@ -1153,7 +1160,7 @@ const PIECES = {done: "done", running: "now", waiting: "now", failed: "failed", 
 function showJob() {
   const agents = [...document.querySelectorAll(".agent")];
   const isBuilding = !get("agents").classList.contains("resting");
-  const rows = [...get("steps").children].slice(-MOST_PIECES);
+  const rows = [...get("steps").querySelectorAll(".step")].slice(-MOST_PIECES);
   const running = rows.findLast(({dataset: {status}}) => status === "running" || status === "waiting");
   const agent = isBuilding && agents.find(({dataset: {doing}}) => doing === "working");
   const words = agent ? `${agent.querySelector("b").textContent}: ${agent.querySelector(".doing").textContent}`
@@ -1221,6 +1228,8 @@ function startDesk() {
   tick();
   showFullScreen();
   connectDesk();
+  // The ring has another size when the first answer comes, and its bars are drawn for the size it has.
+  get("centre").addEventListener("transitionend", drawLevel);
   // The graphs are drawn anew every second, and everything else of the page follows its style sheets.
   followLook(drawLevel);
 }

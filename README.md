@@ -50,7 +50,7 @@ In the full view, everything around the conversation is live, and nearly all of 
 - **Right**: your links (the pencil changes them), the weather with the next six days (a click on the name changes the city), processor and memory, the model that thinks for Jarvis, its voice, what Claude has cost, a notepad that keeps what you write, and the news by topic in English or Hindi.
 - **Bottom**: your favourite apps. The star in the list of apps puts one there.
 - **The colours** change by themselves every minute or two, and Jarvis starts with others each time. The palette at the lower left shows all twelve. Click one to have it now, or "Keep this colour" to stay with it.
-- **Another model.** Jarvis thinks with Claude Opus 5.6. Click its name beside "Mind" in the System box to choose another Claude and to see what each of them costs. Your conversation goes on, and the voice, your files, what Jarvis remembers and what it has to ask you stay the same. One more click goes back to the model before.
+- **Another model.** Jarvis thinks with Claude Opus 5.6. Click its name beside "Mind" in the System box to choose another Claude and to see what each of them costs. Your conversation goes on, and the voice, your files, what Jarvis remembers and what it has to ask you stay the same. One more click goes back to the model before. "Auto", at the top of that list, saves money: a small, cheap Claude answers greetings and short questions, and the model you had chosen does everything else, such as documents, code, websites and research.
 
 ## A better voice with ElevenLabs
 

@@ -492,7 +492,7 @@ class App:
     def _make_services(self) -> Services:
         runner = Runner(self._paths, child_environment(self._paths, self._env.dry_run))
         agents = Agents(
-            lambda: self._client, lambda: self._brain.plain, lambda: self._brain.model, self._meter, self._paths
+            lambda: self._client, lambda: self._brain.plain, lambda: self._brain.main_model, self._meter, self._paths
         )
         builder = Builder(
             agents=agents, library=self._library, runner=runner, approvals=self._approvals, emit=self.bus.emit
@@ -532,7 +532,7 @@ class App:
         return {
             "client": lambda: self._client,
             "plain": lambda: self._brain.plain,
-            "model": lambda: self._brain.model,
+            "model": lambda: self._brain.main_model,
             "meter": self._meter,
         }
 
@@ -540,7 +540,7 @@ class App:
         """They have a connection of their own, so that a stop in the conversation doesn't break off their work."""
         links = Links(
             connect=lambda: self._open_client(self._key or "", self._env.base_url),
-            mode=lambda: Mode(self._brain.model, self._brain.plain),
+            mode=lambda: Mode(self._brain.main_model, self._brain.plain),
             meter=self._meter,
             announce=lambda line: say_line(line, language_now(self._language), self._voice.announce),
             emit=self.bus.emit,

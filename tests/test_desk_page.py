@@ -318,9 +318,9 @@ def test_a_pc_without_battery_and_internet(page: Page) -> None:                 
     assert page.run('["cpu", "net"].map(id => document.getElementById(id).title)') == ["What is using the processor", "Network settings of Windows"]
 
 
-WARNS = """(() => { const [amber] = ["rgb(255, 176, 46)"], parts = {cpu: "#cpu i", ram: "#ram i", swap: "#swap i", battery: "#energy .value", drive: "#drives .bar i"};
+WARNS = """(() => { const loud = ["rgb(255, 176, 46)", "rgb(255, 85, 96)"], parts = {cpu: "#cpu i", ram: "#ram i", swap: "#swap i", battery: "#energy .value", drive: "#drives .bar i"};
   return Object.keys(parts).filter(name => { const s = getComputedStyle(document.querySelector(parts[name]));
-    return [s.stroke, s.backgroundColor, s.backgroundImage].some(colour => colour.includes(amber)); }); })()"""
+    return [s.stroke, s.backgroundColor, s.backgroundImage].some(colour => loud.some(one => colour.includes(one))); }); })()"""
 
 
 def test_what_turns_amber_and_when(page: Page) -> None:                                                                   # noqa: F811
@@ -329,7 +329,10 @@ def test_what_turns_amber_and_when(page: Page) -> None:                         
              {"type": "disks", "items": [{"drive": "C:", "name": "Local Disk", "removable": False, "free": free * GB, "total": 1000 * GB}]})
         return page.run(WARNS)
 
-    assert warns(89, {"percent": 21, "charging": False, "minutes": 40}, 101) == []
+    hot = '[...document.querySelectorAll("#system .critical")].map(line => line.id)'
+    assert warns(74, {"percent": 21, "charging": False, "minutes": 40}, 101) == []
+    assert warns(75, {"percent": 21, "charging": False, "minutes": 40}, 101) == ["cpu", "ram"] and page.run(hot) == []
+    assert warns(85, {"percent": 21, "charging": False, "minutes": 40}, 101) == ["cpu", "ram"] and page.run(hot) == ["cpu", "ram"]
     assert warns(90, {"percent": 20, "charging": False, "minutes": 40}, 100) == ["cpu", "ram", "swap", "battery", "drive"]
     assert warns(100, {"percent": 5, "charging": True, "minutes": None}, 0) == ["cpu", "ram", "swap", "drive"], "a battery that is charging is no reason to worry"
     assert warns(0, None, 1000) == []
@@ -823,7 +826,7 @@ def test_opening_and_closing_the_launcher(desktop: Page) -> None:
 def test_the_dock(desktop: Page) -> None:
     """Up to seven apps, with the way to talk in the middle and all apps at the end. The maker's name leaves no room for the app's."""
     dock = '[...document.querySelectorAll("#favourites button")].map(b => [b.querySelector(".name").textContent, b.title])'
-    assert desktop.run(dock) == [["Chrome", "Open Google Chrome"], ["Visual Studio Code", "Open Visual Studio Code"], ["File Explorer", "Open File Explorer"],
+    assert desktop.run(dock) == [["Chrome", "Open Google Chrome"], ["VS Code", "Open Visual Studio Code"], ["File Explorer", "Open File Explorer"],
                                  ["Talk", "Click and talk (Ctrl+Space)"], ["Notepad", "Open Notepad"], ["Calculator", "Open Calculator"], ["All apps", "All apps"]]
     assert desktop.run('document.querySelectorAll("#favourites [data-icon=app0] img").length') == 1
     send(desktop, choices(favourites=[]))

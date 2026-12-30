@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 MOST_SOURCES = 8
 MOST_RESULTS = 5
+# Lists of what letters may stand for. They say little, so they come behind every other page.
+WEAK_HOSTS = ("acronymfinder.com", "allacronyms.com", "acronyms.thefreedictionary.com", "abbreviations.com")
 
 
 @dataclass(frozen=True)
@@ -24,15 +26,20 @@ class Source:
 
 
 def collect_sources(replies: list[Reply]) -> list[Source]:
-    """What was quoted; if nothing was, what was read; if nothing was read, what was found."""
+    """What was quoted; if nothing was, what was read; if nothing was read, what was found. Weak pages come last."""
     blocks = [block for reply in replies for block in reply.content]
     for find, most in ((_quoted, MOST_SOURCES), (_read, MOST_SOURCES), (_found, MOST_RESULTS)):
         sources: dict[str, Source] = {}
         for source in _usable(find(blocks)):
             sources.setdefault(source.url, source)
         if sources:
-            return list(sources.values())[:most]
+            return sorted(sources.values(), key=_is_weak)[:most]
     return []
+
+
+def _is_weak(source: Source) -> bool:
+    host = host_of(source.url).lower()
+    return any(host == weak or host.endswith(f".{weak}") for weak in WEAK_HOSTS)
 
 
 def _quoted(blocks: list[dict[str, Any]]) -> Iterator[tuple[Any, Any]]:

@@ -190,6 +190,7 @@ def test_pages_under_a_reply(page: Tab) -> None:
         [s.reply(s.searched(s.A, s.B)), s.reply(s.fetched("https://f.example/x", "F")), s.reply(s.fetched("https://g.example/y"))],
         [s.reply(s.searched(*pages[:3])), s.reply(s.searched(*pages[3:]))], [s.reply(s.cited(*bad, *pages, *pages))],
         [s.reply(s.cited(*bad), s.searched(s.A))], [s.reply(s.cited((None, "https://www.a.example/x"), ("", "https://b.example/")))], [s.reply()],
+        [s.reply(s.cited(("W", "https://www.acronymfinder.com/SGI.html"), s.A, s.B))],
     ]
     for replies in cases:
         found = ask(page, "sources", "(m, replies) => m.sourcesOf(replies)", [{"content": r.content} for r in replies])

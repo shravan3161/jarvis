@@ -20,7 +20,7 @@ SERVICES = ("auto", "built-in")
 # "auto" is whichever language is spoken, "both" is Hindi and English.
 LANGUAGES = ("auto", "both", *TONGUES)
 # What Jarvis notes down for itself. The owner has never seen these names.
-OWN_NOTES = ("model_before", "model_is_new")
+OWN_NOTES = ("model_before", "model_is_new", "model_auto")
 LONGEST_NAME = 40
 # A longer number in the name of a model is a date.
 LONGEST_VERSION = 5
@@ -44,6 +44,7 @@ class Settings:
     warnings: bool = True
     model_before: str = ""
     model_is_new: bool = False
+    model_auto: bool = False
 
 
 def _is_number(value: Any) -> bool:
@@ -73,6 +74,7 @@ ALLOWED: dict[str, Callable[[Any], bool]] = {
     "warnings": lambda value: isinstance(value, bool),
     "model_before": _fits(rf"({MODEL})?"),
     "model_is_new": lambda value: isinstance(value, bool),
+    "model_auto": lambda value: isinstance(value, bool),
 }
 
 # Files that couldn't be opened at the start. Writing them now could undo what the owner has in them.

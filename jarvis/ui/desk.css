@@ -76,7 +76,8 @@ body { background: none; }
 #days .today button::before { content: ""; position: absolute; inset: auto 20% 0; height: 2px; background: var(--neon); box-shadow: 0 0 .8rem var(--neon); }
 /* There are reminders on that day. */
 #days .busy button::after { content: ""; position: absolute; left: calc(50% - .2rem); top: .1rem; width: .4rem; height: .4rem; border-radius: 50%; background: var(--amber); }
-#strip > .icon { width: max(26px, 2.8rem); height: 100%; padding: 0; display: grid; place-content: center; color: var(--mid); }
+#strip > .icon { width: max(26px, 2.8rem); height: 100%; padding: 0; display: grid; place-content: center; color: color-mix(in oklab, var(--neon) 30%, #DCE6EE); }
+#strip > .icon:hover { color: var(--text); background: var(--haze); }
 #strip > .icon + .icon { margin-left: -.8rem; }
 #strip > .icon svg { width: 1.6rem; height: 1.6rem; }
 #close:hover { color: var(--red); }
@@ -337,6 +338,8 @@ body[data-state="thinking"] .chase { visibility: visible; }
 .spoke { stroke: var(--text); }
 .state-word { fill: var(--signal); letter-spacing: .12em; }
 body[data-state="starting"] .state-word { fill: var(--text); }
+/* The word stands large beside or below the ring, and once is enough. */
+#ring .state-word { visibility: hidden; }
 .disc { transition: opacity .3s; }
 body:is([data-state="starting"], [data-state="no_key"]) .disc { opacity: .7; }
 
@@ -429,6 +432,9 @@ body:is([data-state="starting"], [data-state="no_key"]) .disc { opacity: .7; }
 /* The line below a value is as long as the value is high. */
 #system i { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--neon) var(--at, 0%), var(--rule) var(--at, 0%)); }
 #system .high i { background: linear-gradient(90deg, var(--amber) var(--at, 0%), var(--rule) var(--at, 0%)); }
+#system .high b { color: var(--amber); }
+#system .critical i { background: linear-gradient(90deg, var(--red) var(--at, 0%), var(--rule) var(--at, 0%)); }
+#system .critical b { color: var(--red); }
 /* What would be a border here, nobody ever sees, and it would cut off the top of a high Hindi sign. */
 :is(#voice-name, #model-name) { min-width: 0; height: 100%; padding: 0; border: 0; overflow: hidden; font: 700 max(11px, 1.2rem)/1.2 var(--panel) !important; text-overflow: ellipsis; }
 :is(#voice-name, #model-name):disabled { text-decoration: none; }

@@ -67,6 +67,8 @@ KNOWN = {
     "claude-sonnet-4-6": Known(Price(3, 15, 0.30, 3.75, 6), shows_notes=False),
     "claude-haiku-4-5": Known(Price(1, 5, 0.10, 1.25, 2), shows_notes=False),
 }
+# What answers greetings and short questions when the owner has chosen "Auto"
+QUICK = "claude-haiku-5-5"
 UNKNOWN = Known(OPUS_5_6, about="New. Jarvis hasn't been tried with it yet, so test it first.")
 LARGE = 100_000
 WEB_SEARCH = 0.01

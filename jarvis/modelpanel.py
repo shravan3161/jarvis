@@ -6,9 +6,10 @@ import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from jarvis.brain.mind import CallFailed, Model
+from jarvis.brain.mind import CallFailed, Model, quick_model
 from jarvis.brain.problems import TEXTS, problem_from
 from jarvis.jobs import Job
+from jarvis.modelchoice import AUTO
 from jarvis.settings import model_name
 
 if TYPE_CHECKING:
@@ -22,11 +23,17 @@ GETTING_LIST = "Getting the list..."
 MAY_BE_OLD = "The list may be out of date. {problem}"
 CHECKING = "Checking {name}..."
 CHOSEN = "Jarvis uses {name} from your next request on."
+AUTO_CHOSEN = (
+    "From your next request on, {quick} answers greetings and short questions, and {main} does everything else."
+)
 BACK = "Jarvis uses {name} again, from your next request on."
 REFUSED = "Your account can't use {name}, so Jarvis stays with {old}."
 NOT_CHECKED = "Jarvis couldn't check {name}, so it stays with {old}. {problem}"
 # Of these the account is the reason, and trying again doesn't help.
 ACCOUNT = ("no_model", "forbidden")
+AUTO_NAME = "Auto"
+AUTO_ABOUT = "{quick} answers greetings and short questions. {main} does everything else."
+AUTO_PRICE = "A small request costs less than a cent, the others cost what {main} costs."
 UNKNOWN_PRICE = "Its price is on Anthropic's price page."
 
 
@@ -57,7 +64,7 @@ class ModelPanel:
             return
         self._rows = self._rows or mind.known_models()
         if self._wanted:
-            self._show(CHECKING.format(name=model_name(self._wanted)), "busy")
+            self._show(CHECKING.format(name=_name_of(self._wanted)), "busy")
             return
         self._show(GETTING_LIST, "busy")
         self._start(self._get_list)
@@ -77,14 +84,14 @@ class ModelPanel:
 
     def choose(self, model: str) -> None:
         """Only what the owner sees can be chosen."""
-        if model not in [row.id for row in self._shown()]:
+        if model not in [row["id"] for row in self._models()]:
             return
-        if model == self._choice.model:
+        if model == self._chosen():
             self._wanted = ""
             self._start(lambda token: self._show("", "info", token))
             return
         self._wanted = model
-        self._show(CHECKING.format(name=model_name(model)), "busy")
+        self._show(CHECKING.format(name=_name_of(model)), "busy")
         self._start(lambda token: self._check(model, token))
 
     def go_back(self) -> None:
@@ -94,7 +101,7 @@ class ModelPanel:
     def show_choice(self) -> None:
         """The model in use has changed, perhaps not here."""
         with self._lock:
-            self._emit({"type": "model_used", "text": f"Model: {model_name(self._choice.model)}"})
+            self._emit({"type": "model_used", "text": f"Model: {AUTO_NAME if self._choice.is_auto else model_name(self._choice.model)}"})
             self._show(self._message, self._kind)
 
     def _start(self, work: Callable[[CancelToken], None]) -> None:
@@ -113,18 +120,24 @@ class ModelPanel:
         self._show(message, kind, token)
 
     def _check(self, model: str, token: CancelToken) -> None:
-        name, old = model_name(model), model_name(self._choice.model)
+        """For Auto it is the cheap model that has to be there."""
+        name, old = _name_of(model), model_name(self._choice.model)
+        asked = quick_model() if model == AUTO else model
         try:
-            self._mind().check_model(model, token)
+            self._mind().check_model(asked, token)
         except CallFailed as failed:
             text = REFUSED if failed.code in ACCOUNT else NOT_CHECKED
-            self._stay(text.format(name=name, old=old, problem=_text_of(failed, model)), token)
+            self._stay(text.format(name=name, old=old, problem=_text_of(failed, asked)), token)
             return
         with self._lock:
             token.check()
             self._wanted = ""
-            self._choice.choose(model)
-        self._show(CHOSEN.format(name=name), "ok", token)
+            if model == AUTO:
+                self._choice.choose_auto()
+            else:
+                self._choice.choose(model)
+        text = AUTO_CHOSEN.format(quick=name, main=old) if model == AUTO else CHOSEN.format(name=name)
+        self._show(text, "ok", token)
 
     def _go_back(self, token: CancelToken) -> None:
         self._choice.go_back()
@@ -151,6 +164,19 @@ class ModelPanel:
         is_there = any(row.id == used for row in self._rows)
         return self._rows if is_there else [*self._rows, Model(used, model_name(used), "", None, None)]
 
+    def _chosen(self) -> str:
+        return AUTO if self._choice.is_auto else self._choice.model
+
+    def _models(self) -> list[dict[str, str]]:
+        """The rows as the page gets them. Auto stands first, unless the cheap model does everything anyway."""
+        rows = [{"id": row.id, "name": row.name, "about": row.about, "price": _price_of(row)} for row in self._shown()]
+        quick, main = quick_model(), self._choice.model
+        if quick == main:
+            return rows
+        names = {"quick": model_name(quick), "main": model_name(main)}
+        about, price = AUTO_ABOUT.format(**names), AUTO_PRICE.format(**names)
+        return [{"id": AUTO, "name": AUTO_NAME, "about": about, "price": price}, *rows]
+
     def _show(self, message: str, kind: str, token: CancelToken | None = None) -> None:
         """token: of the job that wants to show this. After its end it has nothing to say any more."""
         with self._lock:
@@ -164,14 +190,16 @@ class ModelPanel:
         return {
             "type": "model_panel",
             "open": self._is_open,
-            "models": [
-                {"id": row.id, "name": row.name, "about": row.about, "price": _price_of(row)} for row in self._shown()
-            ],
-            "chosen": self._wanted or self._choice.model,
+            "models": self._models(),
+            "chosen": self._wanted or self._chosen(),
             "before": model_name(before) if before else "",
             "message": self._message,
             "kind": self._kind,
         }
+
+
+def _name_of(model: str) -> str:
+    return model_name(quick_model() if model == AUTO else model)
 
 
 def _text_of(failed: CallFailed, model: str) -> str:
