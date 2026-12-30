@@ -230,6 +230,10 @@ class Desk:
         return self._choices.now.full_screen
 
     @property
+    def is_calm(self) -> bool:
+        return self._choices.now.calm
+
+    @property
     def look(self) -> str:
         """The colours of the window. Each start chooses others, unless the owner wants them to stay."""
         return self._look
@@ -336,6 +340,8 @@ class Desk:
                 return self.close_window
             case ("look", str(name)) if name in LOOKS:
                 return lambda: self._keep_look(name)
+            case ("calm", bool(on)):
+                return lambda: self._choose_view(on)
             case ("look_stays", bool(on)):
                 return lambda: self._let_look_stay(on)
             case ("picture", "next" | "previous" as way):
@@ -502,6 +508,7 @@ class Desk:
                     "has_apps": self._is_loaded.is_set(),
                     "look": self._look,
                     "look_stays": now.look_stays,
+                    "calm": now.calm,
                 }
             )
 
@@ -655,6 +662,10 @@ class Desk:
             # The owner hasn't done anything, so they don't have to hear that it couldn't be written down.
             with suppress(SaveError):
                 self._choices.change(look=name)
+
+    def _choose_view(self, calm: bool) -> None:
+        self._choices.change(calm=calm)
+        self._show_choices()
 
     def _let_look_stay(self, on: bool) -> None:
         self._choices.change(look_stays=on)

@@ -51,6 +51,8 @@ class Choices:
     look: str = ""
     look_stays: bool = False
     pictures_run: bool = False
+    # The calm view has the conversation and little else. The full one has every panel.
+    calm: bool = True
 
 
 class ChoiceFile:
@@ -88,6 +90,7 @@ def _parse(value: Any) -> Choices:
             look=look if look in LOOKS else "",
             look_stays=value.get("look_stays") is True,
             pictures_run=value.get("pictures_run") is True,
+            calm=value.get("calm") is not False,
         )
     except (KeyError, TypeError) as strange:
         raise ValueError("desk.json has another shape") from strange

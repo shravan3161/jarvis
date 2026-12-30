@@ -1,0 +1,156 @@
+/* The calm view: the reactor, the conversation, and beside them only what one looks at every day. Every panel is still there,
+   in the full view, one click away. view.js changes between the two. A window with little room has a plan of its own, see the
+   end of desk.css, and that one is calm enough. */
+
+#view { display: none; }
+
+@media (min-width: 1080px) and (min-height: 560px) {
+  #strip > #view { display: grid; }
+  #view span { display: none; }
+
+  [data-view="calm"] {
+    --sheet: color-mix(in srgb, var(--neon) 5%, color-mix(in srgb, var(--bg) 78%, transparent));
+    --line: color-mix(in srgb, var(--neon) 16%, transparent);
+    --round: 1.2rem;
+    --muted: color-mix(in oklab, var(--neon) 22%, #A9B6C4);
+
+    #space { opacity: .16; }
+
+    /* What the full view has and this one hasn't */
+    :is(#month, #days, #second, #links, #title, .arcs, .compass, .fan, #clock, #drives, #bin, #uptime, #folders, #power, #search,
+      #notes, #news, #swap, .edges, #digital small) { display: none; }
+    #dock::after { display: none; }
+    #rail > :is(#brightness, [data-now="brightness"], svg) { display: none; }
+
+    /* The top: only the window's own buttons */
+    #strip { height: 3.6rem; justify-content: flex-end; padding-right: 1.2rem; }
+    #strip > #view { width: auto; margin-right: 1.4rem; padding: 0 1rem; display: flex; align-items: center; gap: .7rem; color: var(--muted); }
+    #view span { display: inline; font: 500 max(12px, 1.25rem)/1 var(--plain); letter-spacing: 0; }
+    #strip > #view:hover { color: var(--text); }
+
+    #hud {
+      grid-template: minmax(max-content, 34fr) minmax(0, 66fr) auto / 24rem minmax(0, 1fr) 24rem;
+      gap: 1.4rem 3.2rem;
+      padding: 0 2.4rem 1.2rem;
+    }
+    #centre { grid-area: 1 / 2; }
+    #stage { --u: min(100cqh / 232, 100cqw / 232); left: 50%; top: 50%; }
+    #talk { grid-area: 2 / 2; }
+    #left { grid-area: 1 / 1; }
+    #weather { grid-area: 2 / 1; align-self: start; }
+    #rail { grid-area: 2 / 1; align-self: end; }
+    #right { grid-area: 1 / 3; }
+    #project { grid-area: 2 / 3; align-self: start; max-height: 100%; }
+    #dock { grid-area: 3 / 1 / 4 / 4; }
+    #alerts { grid-area: 1 / 2; margin-top: 0; }
+    /* It gets a wider column, so that it covers neither Stop nor what is typed, and its length doesn't move the rows. */
+    #card { grid-area: 1 / 3 / 3 / 4; height: 0; min-height: 100%; }
+    &:has(#card:not([hidden])) #hud { grid-template-columns: 24rem minmax(0, 1fr) 36rem; }
+    #launcher { grid-area: 1 / 2 / 3 / 3; }
+
+    /* The day */
+    #left { display: flex; flex-direction: column; justify-content: flex-start; gap: 1.4rem; }
+    #when { height: auto; display: flex; flex-direction: column; align-items: flex-start; }
+    #digital { position: static; width: auto; padding: 0; background: none; border: 0; clip-path: none; text-align: left; display: flex; flex-direction: column-reverse; }
+    #digital b { font: 300 5.6rem/1 var(--plain); letter-spacing: -.02em; }
+    #digital span { font: 500 max(13px, 1.5rem)/1.5 var(--plain); color: var(--text); }
+    #date { order: 1; width: auto; aspect-ratio: auto; display: flex; gap: .5rem; background: none; border-radius: .4rem; }
+    #date > svg { display: none; }
+    #date :is(b, .faint) { font: 500 max(13px, 1.5rem)/1.5 var(--plain); letter-spacing: 0; text-shadow: none; color: var(--muted); }
+    #date:hover :is(b, .faint) { color: var(--neon); }
+
+    /* Plain lines instead of round gauges */
+    #energy { order: 2; width: 100%; padding: 0; aspect-ratio: auto; display: flex; align-items: baseline; gap: .8rem; align-self: stretch; background: none; border-radius: .4rem; }
+    #energy > svg { display: none; }
+    #energy :is(b, .faint) { font: 500 max(12px, 1.3rem)/1.5 var(--plain); letter-spacing: 0; }
+    #energy > .faint:first-of-type { display: block; font-size: 0; }
+    #energy .faint:first-of-type::before { content: "Battery"; font-size: max(12px, 1.3rem); }
+    #energy b, #energy.mains b { margin-left: auto; font-size: max(12px, 1.3rem); color: var(--text); }
+    #next-up { order: 1; padding: 0; border: 0; justify-content: space-between; font: 500 max(12px, 1.3rem)/1.5 var(--plain); }
+    #next-up .label { font: inherit; letter-spacing: 0; }
+
+    /* Boxes: one thin line, round corners, no glow */
+    :is(#weather, #system, #project, #rail) { padding: 1.4rem 1.6rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); }
+    :is(#system, #project) > .label { height: auto; padding: 0 0 .6rem; text-align: left; font: 600 max(12px, 1.25rem)/1.4 var(--plain); letter-spacing: 0; text-transform: none; color: var(--muted); }
+
+    #weather { grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; }
+    #weather p { order: 2; padding: 0; justify-items: start; text-align: left; font: 400 max(12px, 1.25rem)/1.4 var(--plain); color: var(--muted); }
+    #weather p::after { display: none; }
+    #city { font: 600 max(13px, 1.4rem)/1.4 var(--plain); letter-spacing: 0; }
+    #weather small { display: none; }
+    #sky { width: auto; aspect-ratio: auto; display: flex; align-items: center; gap: .8rem; background: none; border-radius: .4rem; }
+    #sky > svg:not(.sign) { display: none; }
+    #sky b, #sky.long b { font: 300 3.2rem/1 var(--plain); }
+
+    #rail { flex-direction: row; gap: 1rem; padding-block: .8rem; }
+    #rail > span { font: 500 max(12px, 1.25rem)/1 var(--plain); min-width: 2.4em; text-align: right; order: 2; color: var(--muted); }
+    #rail > #volume { order: 1; width: auto; height: max(24px, 2.4rem); min-height: 0; margin: 0; writing-mode: horizontal-tb; direction: ltr; }
+    #rail > #volume::-webkit-slider-runnable-track { width: auto; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--neon) var(--at, 0%), var(--rule) var(--at, 0%)); box-shadow: none; }
+    #rail > #volume::-webkit-slider-thumb { width: 1.4rem; height: 1.4rem; margin: calc(2px - .7rem) 0 0; border-radius: 50%; box-shadow: none; }
+    #rail > #colours { order: 3; }
+    #rail .icon svg { width: 2rem; height: 2rem; color: var(--muted); }
+    #rail .icon:hover svg { color: var(--neon); }
+
+    #system > :is(p, button) { height: max(26px, 2.9rem); padding: 0; font: 500 max(12px, 1.3rem)/1 var(--plain); }
+    #system b { font: 500 max(12px, 1.3rem)/1 var(--plain); }
+    #system > :is(p, button) > span { font-weight: 400; }
+    #system i { height: 3px; border-radius: 2px; }
+    #system > button:hover { background: none; }
+    #system > button:hover > span { color: var(--text); }
+    :is(#voice-name, #model-name) { font: 500 max(12px, 1.3rem)/1.4 var(--plain) !important; }
+
+    /* It comes when there is something to do. */
+    #project { grid-template: auto max-content auto minmax(0, 1fr) / minmax(0, 1fr); }
+    #project:has(#steps:empty):has(#agents.resting) { display: none; }
+    #job { font: 600 max(13px, 1.4rem)/1.4 var(--plain); }
+    #progress { height: .5rem; margin-bottom: 1rem; }
+    #progress i { border-radius: .25rem; box-shadow: none; }
+    #activity { font-size: max(12px, 1.25rem); }
+
+    /* The conversation, in the middle and no wider than one reads well */
+    #talk { justify-self: center; width: 100%; max-width: 88rem; }
+    #talk > header { position: relative; padding-bottom: 1rem; }
+    .state { flex-direction: column; align-items: center; gap: .3rem; text-align: center; padding: 0 9rem; }
+    #word { font: 600 max(14px, 1.7rem)/1.3 var(--plain); letter-spacing: .12em; }
+    #talk > header .icon { position: absolute; top: 0; right: 0; color: var(--muted); }
+    #talk > header #new { right: 3rem; }
+    #talk > header #talks { right: 6rem; }
+    #talk > header .icon:hover { color: var(--neon); }
+    #log { padding: .8rem 1.2rem; border: 0; background: none; font-size: max(14px, 1.5rem); line-height: 1.55; }
+    .turn .label { font: 600 max(12px, 1.2rem)/1.4 var(--plain); letter-spacing: 0; text-transform: none; }
+    .turn + .turn { margin-top: 2rem; }
+    #examples .label { font: 500 max(12px, 1.25rem)/1.6 var(--plain); letter-spacing: 0; text-transform: none; }
+    #examples { padding: 1rem 0 0; justify-self: center; font-size: max(13px, 1.4rem); gap: .5rem 2rem; }
+
+    #bar { padding: .7rem; margin-top: 1rem; gap: 0 .5rem; border: 1px solid var(--line); border-radius: 1.8rem; background: var(--sheet); }
+    #bar:focus-within { border-color: var(--mid); }
+    #bar button { border-radius: 1.2rem; }
+    #bar .switch { width: auto; padding: 0 1.1rem; flex-direction: row; gap: .6rem; border-color: transparent; background: none; font: 500 max(12px, 1.2rem)/1 var(--plain); letter-spacing: 0; color: var(--muted); }
+    #bar .switch:hover { background: var(--haze); color: var(--text); }
+    #bar #input { border-color: transparent; background: none; outline: none; }
+    #bar #stop { font: 600 max(12px, 1.25rem)/1 var(--plain); letter-spacing: 0; }
+    #bar #stop:disabled { display: none; }
+
+    /* The apps, small */
+    #favourites { justify-content: center; gap: .6rem; padding: 0; }
+    #favourites li { width: 8.4rem; }
+    #favourites .talk { display: none; }
+    #favourites button { height: 5.8rem; grid-template-rows: 3.6rem auto; border-radius: var(--round); font: 400 max(11px, 1.1rem)/1.3 var(--plain); }
+    #favourites button:hover { background: var(--glass); }
+    #favourites .orbit { display: none; }
+    #favourites .icon-of { width: 2.6rem; height: 2.6rem; }
+    #favourites button > svg:not(.orbit) { width: 2.3rem; height: 2.3rem; }
+
+    .notice { border-radius: .6rem; }
+    :is(#launcher, #pop, #card) { border-radius: var(--round); }
+  }
+
+  /* A long conversation gets the place of the reactor too. */
+  [data-view="calm"] body.large {
+    #talk { grid-area: 1 / 2 / 3 / 3; padding: 0; background: none; box-shadow: none; }
+    #centre { visibility: hidden; }
+    :is(#weather, #project) { visibility: visible; }
+  }
+
+  [data-view="calm"]:has(#card:not([hidden])) :is(#right, #project) { visibility: hidden; }
+}

@@ -131,7 +131,7 @@ class _Window:
         width, height = _fitting_size()
         self._window = webview.create_window(
             TITLE,
-            html=build_page(app.desk.look),
+            html=build_page(app.desk.look, app.desk.is_calm),
             js_api=PageApi(make_post(app, self._sender)),
             width=width,
             height=height,
@@ -307,7 +307,7 @@ class _Window:
             return
         self._sender.page_gone()
         self._has_page = False
-        self._window.load_html(build_page(self._app.desk.look))
+        self._window.load_html(build_page(self._app.desk.look, self._app.desk.is_calm))
         threading.Thread(target=self._wait_for_new_page, name="new-page", daemon=True).start()
 
     def _close_because(self, failure: Exception) -> None:

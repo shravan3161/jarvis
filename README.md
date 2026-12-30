@@ -39,7 +39,9 @@ You can go on after a short breath, such as "and play a song": Jarvis takes it a
 
 ## The window
 
-Everything around the conversation is live, and nearly all of it can be clicked. When the window is small, only the most important parts are there. Make it larger, or press F11, to see them all.
+Jarvis opens in the **calm view**: the ring, your conversation, the time, the weather, the battery, the processor and memory, the sound, and your favourite apps. What Jarvis is doing shows up at the right while it works. "Show all panels" at the top right brings the full view with everything below, and the button in the same place there brings the calm one back. Jarvis remembers which one you like. In the calm view the colour stays the same until the next start.
+
+In the full view, everything around the conversation is live, and nearly all of it can be clicked. When the window is small, only the most important parts are there. Make it larger, or press F11, to see them all.
 
 - **Top**: the month. A dot marks a day with reminders or planned jobs. Click a day to see them, delete one or add one.
 - **Left**: date and time, the battery, the Recycle Bin, your next reminder, your folders, a search with Google, lock, sleep, restart and shut down. The last three always ask first, and so does emptying the bin. At the edge sound and brightness.

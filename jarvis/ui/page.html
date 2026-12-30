@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-look="{{look}}">
+<html lang="en" data-look="{{look}}" data-view="{{view}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
@@ -10,6 +10,7 @@
 @font-face { font-family: Orbitron; font-weight: 400 900; src: url(data:font/ttf;base64,{{orbitron.ttf}}); }
 {{page.css}}
 {{desk.css}}
+{{calm.css}}
 </style>
 </head>
 <body data-state="starting">
@@ -322,6 +323,7 @@
     <button type="button" id="month-on" class="bare" aria-label="The next month">&#8250;</button>
   </div>
   <ol id="days" aria-label="Days of the month"></ol>
+  <button type="button" id="view" class="bare icon"><svg><use href="#i-apps"/></svg><span></span></button>
   <button type="button" id="minimise" class="bare icon" aria-label="Minimise" title="Minimise"><svg><use href="#i-minimise"/></svg></button>
   <button type="button" id="full-screen" class="bare icon" aria-label="Full screen" title="Full screen (F11)"><svg><use href="#i-frame"/></svg></button>
   <button type="button" id="close" class="bare icon" aria-label="Close Jarvis" title="Close Jarvis"><svg><use href="#i-close"/></svg></button>
@@ -425,13 +427,14 @@
   </div>
 </div>
 
-<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, figure.js and space.js what is
+<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, view.js the calm view and the full one, figure.js and space.js what is
      drawn in 3D, core.js the reactor, frames.js the edges of the boxes, and desk.js everything else. -->
 <script nonce="{{nonce}}">
 (() => {
 "use strict";
 {{page.js}}
 {{looks.js}}
+{{view.js}}
 {{figure.js}}
 {{space.js}}
 {{core.js}}

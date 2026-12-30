@@ -155,6 +155,16 @@ def test_a_file_from_before_the_colours(tmp_path: Path, other: dict[str, Any], f
     assert file.exists() and not list(tmp_path.glob("*damaged*"))
 
 
+@pytest.mark.parametrize("other, calm", [({}, True), ({"calm": False}, False), ({"calm": True}, True), ({"calm": 0}, True)])
+def test_the_view_in_the_file(tmp_path: Path, other: dict[str, Any], calm: bool) -> None:
+    file = tmp_path / "desk.json"
+    file.write_text(json.dumps(OLD | other), encoding="utf-8")
+    kept = choices.ChoiceFile(file)
+    assert kept.now.calm is calm
+    kept.change(calm=not calm)
+    assert choices.ChoiceFile(file).now.calm is not calm
+
+
 def test_a_page_that_is_loaded_anew_has_the_colours_of_the_last_one(paged: Any) -> None:
     d, page = paged()
     d.desk._show_choices()

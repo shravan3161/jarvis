@@ -29,8 +29,10 @@ ONLY_LAST = ("level", "room", "status", "state", "gauges", "playing", "sound", "
 PARTS = (
     "page.css",
     "desk.css",
+    "calm.css",
     "page.js",
     "looks.js",
+    "view.js",
     "figure.js",
     "space.js",
     "core.js",
@@ -45,15 +47,15 @@ LONGEST_ID = 64
 LONGEST_COPY = 2_000_000
 
 
-def build_page(look: str) -> str:
-    """The page with its styles, scripts and fonts placed inline, in the colours of that look.
+def build_page(look: str, calm: bool = False) -> str:
+    """The page with its styles, scripts and fonts placed inline, in the colours of that look, in the calm view or the full one.
 
     The policy lets only the script with the nonce run.
     """
     folder = Path(__file__).parent
     parts = {name: (folder / name).read_text(encoding="utf-8") for name in PARTS}
     parts |= {name: base64.b64encode((folder / "fonts" / name).read_bytes()).decode() for name in FONTS}
-    parts |= {"nonce": secrets.token_urlsafe(16), "look": look}
+    parts |= {"nonce": secrets.token_urlsafe(16), "look": look, "view": "calm" if calm else "full"}
     page = (folder / "page.html").read_text(encoding="utf-8")
     return re.sub(r"\{\{(.+?)\}\}", lambda place: parts[place[1]], page)
 

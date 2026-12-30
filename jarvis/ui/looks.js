@@ -87,7 +87,7 @@ function waitForNextLook() {
 
 function tickLook() {
   // Not while nobody sees it, and not while the owner has to decide something.
-  if (lookStays || document.hidden || card || countdown) return;
+  if (lookStays || isCalm() || document.hidden || card || countdown) return;
   if (--looksChangeIn <= 0) nextLook();
 }
 
@@ -122,5 +122,5 @@ function openLooks(trigger) {
     return row;
   }));
   update();
-  openPop("Colours", trigger, [list, make("p", "faint", "They change by themselves every minute or two."), label], {update});
+  openPop("Colours", trigger, [list, make("p", "faint", isCalm() ? "In the calm view they stay until Jarvis starts again." : "They change by themselves every minute or two."), label], {update});
 }

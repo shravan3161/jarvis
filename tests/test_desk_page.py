@@ -111,7 +111,7 @@ BUTTONS: dict[str, tuple[list[list[Any]], str]] = {
     **{f"#{name}": (desk("programs", True), "pop: What is using this PC") for name in ("cpu", "ram", "fan-system")},
     "#fan-disks": (desk("windows_page", "pc"), ""), "#fan-usb": (desk("usb"), ""), "#energy": (desk("windows_page", "battery"), ""),
     "#bin-open": (desk("windows_page", "bin"), ""), "#bin-empty": (desk("empty_bin"), ""), "#net": (desk("windows_page", "network"), ""), "#mute": (desk("mute", True), ""),
-    "#refresh": (desk("refresh"), ""), "#minimise": (desk("minimise"), ""), "#full-screen": (desk("full_screen"), ""), "#close": (desk("close"), ""),
+    "#refresh": (desk("refresh"), ""), "#minimise": (desk("minimise"), ""), "#view": (desk("calm", True), 'document.documentElement.dataset.view === "calm"'), "#full-screen": (desk("full_screen"), ""), "#close": (desk("close"), ""),
     "#picture": (desk("picture", "open"), ""), "[data-picture=run]": (desk("picture", "run", True), ""),
     **{f"[data-picture={name}]": (desk("picture", name), "") for name in ("previous", "next", "folder")},
     "#month-back": ([], "month: -1"), "#month-on": ([], "month: 1"),
@@ -166,6 +166,9 @@ def test_every_button_does_something(desktop: Page) -> None:
         # Back to where it was
         if name == "#large":
             click(desktop, name)
+        if name == "#view":
+            click(desktop, name)
+            assert calls(desktop) == desk("calm", False)
         if pop(desktop) or desktop.run(LAUNCHER):
             desktop.key("Escape")
             settle(desktop, 0.03)
@@ -180,7 +183,7 @@ def test_the_same_with_the_keyboard(desktop: Page) -> None:
     """Whoever can't use a mouse presses Enter. The ring has its own keys, see test_page_use."""
     wrong = {}
     for name, (asks, shows) in buttons(desktop).items():
-        if name in ("#send", "#ring", "#large", "#month-back", "#month-on"):
+        if name in ("#send", "#ring", "#large", "#view", "#month-back", "#month-on"):
             continue
         desktop.run("s => document.querySelector(s).focus()", name)
         desktop.key("Enter")
@@ -218,6 +221,30 @@ def test_the_mouse_reaches_everything(edge: HeadlessEdge, tmp_path: Path, size: 
         if found := page.run(MISSED):
             missed[name] = found
     assert missed == {} and page.errors() == []
+    page.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_calm_view(edge: HeadlessEdge, tmp_path: Path, size: str) -> None:
+    """It hides panels, and what is left can be reached, also with the longest of everything and while Jarvis works."""
+    page = new_page(edge, size)                                                                                           # noqa: F811
+    show(page, tmp_path)
+    missed = {}
+    for name in ("usual", "full", "bare"):
+        send(page, *getattr(desk_data, name)(), choices(calm=True), {"type": "mic", "state": "on"}, {"type": "can_stop", "on": True}, state("idle"),
+             {"type": "step", "id": "s1", "label": "Searching the web", "detail": "", "status": "running", "seconds": 0})
+        settle(page)
+        assert page.run('document.documentElement.dataset.view') == "calm"
+        assert page.run('["news", "notes", "links", "fan-system"].filter(id => document.getElementById(id).checkVisibility())') == []
+        if found := page.run(MISSED):
+            missed[name] = found
+    assert missed == {} and page.errors() == []
+    if size != "small":
+        send(page, card())
+        settle(page)
+        assert page.run('document.getElementById("stop").getBoundingClientRect().right <= document.getElementById("card").getBoundingClientRect().left'), "Stop stays free"
+    send(page, choices(calm=False))
+    assert page.run('document.documentElement.dataset.view') == "full"
     page.close()
 
 

@@ -778,6 +778,8 @@ function showChoices(event) {
   const isOther = event.topic !== chosen.topic || event.language !== chosen.language;
   chosen = event;
   showLook(event);
+  // A sender that knows nothing of the views leaves the page as it is.
+  if (typeof event.calm === "boolean") showView(event.calm);
   get("topic").textContent = TOPICS[event.topic];
   get("headlines").lang = event.language;
   if (isOther) showNoHeadlines("Getting the news");
@@ -1233,6 +1235,7 @@ function showFullScreen() {
 }
 
 function connectDesk() {
+  nameView();
   const clicks = {
     "month-back": () => moveMonth(-1),
     "month-on": () => moveMonth(1),
@@ -1244,6 +1247,7 @@ function connectDesk() {
     sky: event => openWeather(event.currentTarget),
     topic: event => openTopics(event.currentTarget),
     menu: () => toggleLauncher("programs"),
+    view: () => chooseView(!isCalm()),
     minimise: () => ask("desk", "minimise"),
     close: () => ask("desk", "close"),
     picture: () => ask("desk", "picture", "open"),

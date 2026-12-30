@@ -651,7 +651,7 @@ function paintScene(seconds) {
   if (state === "thinking") turnLayer("chase", sceneTime / CHASE_TURN);
   moveFlare();
   moveView(near);
-  figure.paint(sceneTime / FIGURE_TURN * 2 * Math.PI, {heart, ...limbs});
+  if (!isCalm()) figure.paint(sceneTime / FIGURE_TURN * 2 * Math.PI, {heart, ...limbs});
   space?.paint(sceneTime, {...reactor(), tiltX: view.x, tiltY: view.y, level, busy});
 }
 
@@ -676,9 +676,11 @@ function moveView(near) {
 
 function place3d() {
   isPlaced = true;
-  get("stage").style.transform = `rotateX(${(-view.y * STRONGEST_TURN * .7).toFixed(2)}deg) rotateY(${(view.x * STRONGEST_TURN).toFixed(2)}deg)`;
+  // In the calm view nothing goes along with the mouse, so that all of it stays in line.
+  const {x, y} = isCalm() ? {x: 0, y: 0} : view;
+  get("stage").style.transform = `rotateX(${(-y * STRONGEST_TURN * .7).toFixed(2)}deg) rotateY(${(x * STRONGEST_TURN).toFixed(2)}deg)`;
   for (const id in NEARNESS) {
-    get(id).style.translate = `${(-view.x * NEARNESS[id]).toFixed(1)}px ${(-view.y * NEARNESS[id] * .6).toFixed(1)}px`;
+    get(id).style.translate = `${(-x * NEARNESS[id]).toFixed(1)}px ${(-y * NEARNESS[id] * .6).toFixed(1)}px`;
   }
 }
 
