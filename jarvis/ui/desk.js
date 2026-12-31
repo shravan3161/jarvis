@@ -12,9 +12,7 @@ const HIGH = 90;
 const [WARM, HOT] = [75, 85];
 const FULL_DISK = 90;
 const NOTE_SAVED_AFTER = 700;
-// Below these, a gauge that compares with the highest value so far stays low.
-const LEAST_BUSY_DISK = 4 * 1024 * 1024;
-const LEAST_GIGAHERTZ = 4;
+const MOST_SOON = 3;
 const MOST_PIECES = 14;
 const SEARCH = "https://www.google.com/search?q=";
 // The rings inside the large round buttons: from where to where each goes, and how wide it is
@@ -46,8 +44,7 @@ const WHO = {
   remind: {name: "Remind me", ask: "What should Jarvis remind you of?", add: "Add reminder"},
   plan: {name: "Jarvis does it", ask: "What should Jarvis do then?", add: "Plan it"},
 };
-const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-const TIMERS = [1, 5, 10, 15, 30, 60];
+const SVG = "http://www.w3.org/2000/svg";
 const LANGUAGES = {en: "English", hi: "हिन्दी"};
 
 const places = new Map();
@@ -55,11 +52,11 @@ const rings = {};
 const icons = new Map();
 const iconsAsked = new Set();
 const traffic = {down: [], up: []};
-const disk = {read: [], write: []};
 let shownMonth = firstOfMonth(new Date());
 let shownDay = "";
 let onSince = 0;
 let reminders = [];
+let soonShown = "";
 let chosen = {links: [], favourites: [], topic: "top", language: "en", has_apps: false};
 let news = [];
 let newsPage = 0;
@@ -68,7 +65,6 @@ let song = null;
 let report = null;
 let savedNote = "";
 let noteTimer = 0;
-let fastest = LEAST_GIGAHERTZ;
 let apps = null;
 let pop = null;
 let launcherTab = "";
@@ -79,6 +75,38 @@ function put(name, text) {
 
 function hasCome(...ids) {
   for (const id of ids) get(id).classList.remove("waits");
+}
+
+// Drawing. Angles are in degrees from the top, clockwise.
+
+function shape(parent, tag, attributes, className) {
+  const drawn = document.createElementNS(SVG, tag);
+  for (const name in attributes) drawn.setAttribute(name, attributes[name]);
+  if (className) drawn.setAttribute("class", className);
+  parent.append(drawn);
+  return drawn;
+}
+
+function place(radius, angle) {
+  const turn = (angle - 90) * Math.PI / 180;
+  return [radius * Math.cos(turn), radius * Math.sin(turn)];
+}
+
+function point(radius, angle) {
+  return place(radius, angle).map(part => part.toFixed(2)).join(" ");
+}
+
+function arc(radius, from, to) {
+  // With to before from, it runs back.
+  return `M${point(radius, from)}A${radius} ${radius} 0 ${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${point(radius, to)}`;
+}
+
+function ring(parent, radius, width, from, to, kind) {
+  return shape(parent, "path", {d: arc(radius, from, to), "stroke-width": width}, kind);
+}
+
+function circle(parent, radius, width, kind) {
+  return shape(parent, "circle", {r: radius, "stroke-width": width}, kind);
 }
 
 function drawing(name) {
@@ -211,20 +239,14 @@ function orbit(pieces) {
   return picture;
 }
 
-function showGauges({cpu, cores, ghz, memory, swap, net, disk: diskNow, battery, on_for, address, card: way, programs}) {
-  hasCome("system", "energy", "net", "traffic", "fan-system");
+function showGauges({cpu, memory, swap, net, battery, on_for, address, card: way, programs}) {
+  hasCome("system", "energy", "net", "traffic");
   put("cpu", `${cpu}%`);
   put("ram", `${memory.percent}%`);
   put("swap", `${swap.percent}%`);
-  put("ghz-number", ghz ? ghz.toFixed(1) : "--");
   showLoad("cpu", cpu);
   showLoad("ram", memory.percent);
   showLoad("swap", swap.percent);
-  fans.cpu(cpu);
-  fans.memory(memory.percent);
-  fastest = Math.max(fastest, ghz ?? 0);
-  fans.speed((ghz ?? 0) / fastest * 100);
-  fans.cores.forEach((core, n) => core(cores[n] ?? 0));
   const running = programs ? `, ${programs} programs are running` : "";
   get("cpu").setAttribute("aria-label", `Processor ${cpu}%${running}. What is using it`);
   get("cpu").title = `What is using the processor${running}`;
@@ -233,9 +255,9 @@ function showGauges({cpu, cores, ghz, memory, swap, net, disk: diskNow, battery,
   get("swap").title = `Memory on the disk: ${swap.used} of ${swap.total} GB in use`;
   const percent = battery ? battery.percent : 100;
   put("battery", battery ? `${percent}%` : "MAINS");
+  get("energy").style.setProperty("--at", `${percent}%`);
   get("energy").classList.toggle("mains", !battery);
   fill(rings.battery, percent);
-  fans.energy(percent);
   rings.battery.classList.toggle("high", Boolean(battery) && !battery.charging && percent <= 20);
   const left = battery?.minutes;
   const lasts = left ? `${Math.floor(left / 60)}:${twoDigits(left % 60)} left` : "On battery";
@@ -245,7 +267,6 @@ function showGauges({cpu, cores, ghz, memory, swap, net, disk: diskNow, battery,
   put("card", way ?? "");
   get("net").title = `${way ? `${way}, ${address}. ` : ""}Network settings of Windows`;
   showTraffic(net);
-  if (diskNow) showDiskTraffic(diskNow);
 }
 
 function showLoad(id, percent) {
@@ -266,16 +287,6 @@ function remember(values, value) {
   if (values.length > SAMPLES) values.shift();
 }
 
-function showDiskTraffic(now) {
-  hasCome("fan-disks");
-  for (const way of ["read", "write"]) {
-    remember(disk[way], now[way]);
-    const megabytes = now[way] / 2 ** 20;
-    put(way, megabytes.toFixed(megabytes < 99.95 ? 1 : 0));
-    fans[way](partOfMost(disk[way], LEAST_BUSY_DISK) * 100);
-  }
-}
-
 function showTraffic(net) {
   for (const way of ["down", "up"]) {
     remember(traffic[way], net[way]);
@@ -283,8 +294,6 @@ function showTraffic(net) {
     put(way, `${ofBytes(net[way])}/s`);
     put(`all-${way}`, ofBytes(net[`all_${way}`]));
     fill(rings[way], part * 100);
-    fans[way](part * 100);
-    limbs[way === "down" ? "legs" : "arms"] = part;
     drawGraph(document.querySelector(`[data-graph="${way}"]`), traffic[way]);
   }
 }
@@ -329,6 +338,7 @@ function tick() {
     put("month", inWords(now, {month: "long"}));
     put("day", String(now.getDate()));
     put("weekday", inWords(now, {weekday: "long"}));
+    put("today", now.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}));
     if (isOnThisMonth) shownMonth = firstOfMonth(now);
     drawMonth();
   }
@@ -340,7 +350,6 @@ function tick() {
   showNextReminder(now);
   showSongTime();
   if (!document.hidden && ++newsWait >= NEXT_PAGE_EVERY && !get("news").matches(":hover, :focus-within")) turnNews(newsPage + 1);
-  tickLook();
   pop?.tick?.(now);
   setTimeout(tick, 1000 - Date.now() % 1000);
 }
@@ -426,11 +435,27 @@ function showReminders({items}) {
   pop?.update?.();
 }
 
+function showSoon(now) {
+  const soon = reminders.filter(({due}) => new Date(due) > now).slice(0, MOST_SOON);
+  // It is asked every second, and changes a few times a day.
+  const shown = JSON.stringify([dayKey(now), soon]);
+  if (shown === soonShown) return;
+  soonShown = shown;
+  get("soon").replaceChildren(...(soon.length ? soon.map(({due, text}) => {
+    const when = new Date(due);
+    const day = dayKey(when) === dayKey(now) ? "" : `${inWords(when, {weekday: "short"})} `;
+    const row = make("li");
+    row.append(make("b", "", day + clockTime(when)), make("span", "", text));
+    row.title = text;
+    return row;
+  }) : [make("li", "faint", "No reminders")]));
+}
+
 function showNextReminder(now) {
+  showSoon(now);
   const next = reminders.find(({due}) => new Date(due) > now);
   if (!next) {
     put("next", "No reminders");
-    put("timer", "Timer");
     get("next-up").title = "";
     return;
   }
@@ -440,7 +465,6 @@ function showNextReminder(now) {
   const words = `${isToday ? "" : `${inWords(due, {weekday: "short", day: "numeric", month: "short"})}, `}${clockTime(due)} ${next.text}`;
   put("next", words);
   get("next-up").title = words;
-  put("timer", seconds < 3600 ? minutesAndSeconds(seconds) : "Timer");
 }
 
 function reminderRow({id, text, due, repeat, job}, day) {
@@ -493,34 +517,6 @@ function openDay(day, trigger) {
   openPop(inWords(day, {weekday: "long", day: "numeric", month: "long"}), trigger, parts, {update});
 }
 
-function openTimer(trigger) {
-  const text = make("input");
-  text.placeholder = "For what? (tea, a call, the oven)";
-  text.maxLength = 200;
-  text.setAttribute("aria-label", "For what");
-  const minutes = make("input", "half");
-  minutes.type = "number";
-  minutes.min = 1;
-  minutes.max = 1440;
-  minutes.placeholder = "Minutes";
-  minutes.setAttribute("aria-label", "Minutes");
-  const begin = number => {
-    ask("desk", "remind", text.value.trim() || `Your ${number} minute timer is up`, `+${number}`, "none");
-    text.value = minutes.value = "";
-  };
-  const quick = TIMERS.map(number => makeButton("third", `${number} min`, () => begin(number)));
-  const form = makeForm([text, ...quick, minutes], "Start", () => {
-    if (minutes.checkValidity() && minutes.value) begin(Number(minutes.value));
-  }, "half");
-  const list = make("ul");
-  const update = () => {
-    const day = Date.now() + 86400000;
-    list.replaceChildren(...reminders.filter(({due}) => new Date(due) < day).map(reminder => reminderRow(reminder)));
-  };
-  update();
-  openPop("Timer and reminders", trigger, [form, list], {update});
-}
-
 function makeForm(fields, label, action, className = "") {
   const form = make("form");
   const button = make("button", `main ${className}`, label);
@@ -537,7 +533,6 @@ function makeForm(fields, label, action, className = "") {
 
 function showDisks({items}) {
   hasCome("drives");
-  showDrivesInFan(items);
   get("drives").replaceChildren(...items.map(({drive, name, free, total}) => {
     const used = total ? 100 - free / total * 100 : 0;
     const row = makeButton("", "", () => ask("desk", "drive", drive));
@@ -702,8 +697,6 @@ function showWeather(event) {
   put("degrees", `${event.temperature}°`);
   get("sky").classList.toggle("long", `${event.temperature}`.length > 2);
   put("sky", event.words);
-  put("wind", `${event.wind_from} ${event.wind} KM/H`);
-  showWind(WINDS.indexOf(event.wind_from) * 45);
   get("sky").querySelector(".sign").replaceWith(skySign(event));
   fill(rings.humidity, event.humidity);
   fill(rings.rain, event.rain_chance ?? 0);
@@ -782,8 +775,7 @@ function showChoices(event) {
   const isOther = event.topic !== chosen.topic || event.language !== chosen.language;
   chosen = event;
   showLook(event);
-  // A sender that knows nothing of the views leaves the page as it is.
-  if (typeof event.calm === "boolean") showView(event.calm);
+  get("split-screen").checked = event.split_screen !== false;
   get("topic").textContent = TOPICS[event.topic];
   get("headlines").lang = event.language;
   if (isOther) showNoHeadlines("Getting the news");
@@ -1194,9 +1186,10 @@ const deskActions = {
   reminders: showReminders,
   notes: showNotes,
   picture: showPicture,
-  usb: event => {
-    hasCome("fan-usb");
-    showUsb(event);
+  split: ({on}) => {
+    // As a panel beside an app, Jarvis has one way to become large, and that says so.
+    get("expand").hidden = !on;
+    get("full-screen").hidden = on;
   },
   behind: ({on}) => {
     isBehind = on;
@@ -1206,7 +1199,7 @@ const deskActions = {
 
 function tellSeen() {
   // While nobody can see the window, nothing moves in it, and nobody has to look for new values either.
-  wakeScene();
+  drawLevel();
   ask("desk", "seen", !document.hidden && !isBehind);
 }
 
@@ -1216,22 +1209,16 @@ function startDesk() {
     if (!places.has(now)) places.set(now, []);
     places.get(now).push(place);
   }
-  for (const id of ["system", "energy", "drives", "bin", "rail", "net", "traffic", "player", "frame", "notes", "weather", "fan-system", "fan-disks", "fan-usb"]) {
+  for (const id of ["system", "energy", "drives", "bin", "rail", "net", "traffic", "player", "frame", "notes", "weather"]) {
     get(id).classList.add("waits");
   }
   drawDials();
-  drawFrames();
   showFavourites();
   showNoHeadlines("Getting the news");
   showJob();
-  waitForNextLook();
   tick();
   showFullScreen();
   connectDesk();
-  // The ring has another size when the first answer comes, and its bars are drawn for the size it has.
-  get("centre").addEventListener("transitionend", drawLevel);
-  // The graphs are drawn anew every second, and everything else of the page follows its style sheets.
-  followLook(drawLevel);
 }
 
 // The page sees for itself whether it covers the whole screen, whoever has changed that.
@@ -1239,30 +1226,26 @@ function showFullScreen() {
   const isFull = innerHeight >= screen.height - 1;
   const button = get("full-screen");
   button.querySelector("use").setAttribute("href", isFull ? "#i-unframe" : "#i-frame");
-  button.title = isFull ? "Leave full screen (F11)" : "Full screen (F11)";
-  button.setAttribute("aria-label", isFull ? "Leave full screen" : "Full screen");
+  button.title = isFull ? "Restore (F11)" : "Maximise (F11)";
+  button.setAttribute("aria-label", isFull ? "Restore" : "Maximise");
 }
 
 function connectDesk() {
-  nameView();
   const clicks = {
     "month-back": () => moveMonth(-1),
     "month-on": () => moveMonth(1),
     city: event => openCity(event.currentTarget),
     "full-screen": () => ask("desk", "full_screen"),
     date: event => openDay(new Date(), event.currentTarget),
-    clock: event => openTimer(event.currentTarget),
+    remind: event => openDay(new Date(), event.currentTarget),
     colours: event => openLooks(event.currentTarget),
     sky: event => openWeather(event.currentTarget),
     topic: event => openTopics(event.currentTarget),
     menu: () => toggleLauncher("programs"),
-    view: () => chooseView(!isCalm()),
+    expand: () => ask("desk", "full_screen"),
     minimise: () => ask("desk", "minimise"),
     close: () => ask("desk", "close"),
     picture: () => ask("desk", "picture", "open"),
-    "fan-system": event => openPrograms(event.currentTarget),
-    "fan-disks": () => ask("desk", "windows_page", "pc"),
-    "fan-usb": () => ask("desk", "usb"),
     energy: () => ask("desk", "windows_page", "battery"),
     "bin-open": () => ask("desk", "windows_page", "bin"),
     "bin-empty": () => ask("desk", "empty_bin"),
@@ -1308,6 +1291,7 @@ function connectDesk() {
     event.preventDefault();
     get("launcher-list").querySelector(".open")?.click();
   });
+  get("split-screen").addEventListener("change", () => ask("desk", "split_screen", get("split-screen").checked));
   connectSlider("volume", false);
   connectSlider("brightness", true);
   // A click anywhere else closes what is open beside something.
@@ -1321,12 +1305,11 @@ function connectDesk() {
     showFullScreen();
     clearTimeout(timer);
     timer = setTimeout(() => {
-      drawLevel();
-      resizeScene();
       turnNews(0);
       placePop();
       if (card) setCovered(true);
     }, 150);
   });
+  for (const kind of ["pointermove", "keydown"]) addEventListener(kind, giveSign, {passive: true});
   document.addEventListener("visibilitychange", tellSeen);
 }

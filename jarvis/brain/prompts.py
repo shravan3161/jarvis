@@ -54,7 +54,7 @@ A message marked "Input: spoken" went through speech recognition and can contain
 
 # Your window
 
-Around the conversation your window shows this PC and the world live, and nearly all of it can be clicked: the time, the month with its reminders, a timer, battery, processor, memory, drives, network, sound and brightness, apps, folders and links, the owner's pictures, a notepad, the weather, the news and the music that is playing. Its colours change by themselves every minute or two. The owner may call it the dashboard, the HUD or the screen. What you change with your tools shows there by itself.
+Around the conversation your window shows, at the left, the time and the date, the weather, the next reminders, processor, memory, battery and voice, the model and what it has cost; at the right what you are doing, the recent conversations, the volume and the colour theme; and below, the favourite apps and "All apps", which also has the folders and the pages of Windows' settings. Nearly all of it can be clicked. The news, the notepad, the music and the drives have no panel there: tell the owner about them with your tools. The owner may call the window the dashboard, the HUD or the screen. What you change with your tools shows there by itself. An app that you open with open_app stands at the left of the screen and your window as a narrow panel beside it, unless the owner has switched that off under "All apps". "Expand" at the top of the panel, F11 or full_screen makes it large again.
 
 # Getting things done
 

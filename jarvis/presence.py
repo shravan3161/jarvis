@@ -1,4 +1,4 @@
-"""The one state that the reactor shows, worked out from what every part reports."""
+"""The one state that the window shows, worked out from what every part reports."""
 
 from __future__ import annotations
 

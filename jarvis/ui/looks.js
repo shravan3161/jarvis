@@ -1,21 +1,14 @@
-// The colours. Python chooses the first look, another one at every start, see desk\looks.py. From then on it changes by
-// itself every minute or two, unless the owner has said that it should stay.
+// The colours. Python chooses a look at every start, see desk\looks.py. The window keeps its own quiet blue until the owner
+// chooses a colour, and that one stays until Jarvis starts again, or for good if they say so.
 
 const LOOKS = {
   blue: "Arc blue", cyan: "Reactor cyan", orange: "Neon orange", green: "Matrix green", violet: "Plasma violet",
   pink: "Laser pink", gold: "Solar gold", red: "Mark red", ice: "Ice white", lime: "Volt lime", indigo: "Deep indigo",
   aurora: "Aurora",
 };
-const SOONEST_CHANGE = 60;
-const LATEST_CHANGE = 120;
-// So many looks have to come before one comes again.
-const NOT_AGAIN = 5;
 
 const root = document.documentElement;
-const seenLooks = [];
-const followers = [];
 let lookStays = false;
-let looksChangeIn = 0;
 
 function look() {
   return root.dataset.look;
@@ -31,36 +24,42 @@ function lighter(colour, by) {
   return colour.map(part => part + (1 - part) * by);
 }
 
-function followLook(recolour) {
-  followers.push(recolour);
-  recolour();
+function chooseLook(name) {
+  // The window has a colour of its own until the owner chooses one.
+  root.toggleAttribute("data-own", true);
+  if (name === look()) recolour();
+  else changeLook(name);
+}
+
+function chosenLook() {
+  return !root.hasAttribute("data-own") ? "blue" : look();
 }
 
 function takeLook(name) {
-  // What draws itself, or lives in a filter, has to be told.
   root.dataset.look = name;
-  seenLooks.push(name);
-  if (seenLooks.length > NOT_AGAIN) seenLooks.shift();
+  recolour();
+}
+
+function recolour() {
+  // What lives in a filter has to be told.
   const neon = colourOf("--neon");
   const [dark, light] = [neon.map(part => part * .06), lighter(neon, .86)];
   ["R", "G", "B"].forEach((part, n) => {
     const table = [dark[n], neon[n] * .62, neon[n] + (light[n] - neon[n]) * .25, light[n]];
     document.querySelector(`#tint feFunc${part}`).setAttribute("tableValues", table.map(value => value.toFixed(3)).join(" "));
   });
-  for (const recolour of followers) recolour();
   // Their list shows which one is chosen. Whatever else may be open has nothing to do with it.
   if (pop?.trigger === get("colours")) pop.update();
 }
 
 function changeLook(name) {
-  // The new colours run outwards from the core.
-  waitForNextLook();
+  // The new colours run outwards from the waveform.
   if (!Object.hasOwn(LOOKS, name) || name === look()) return;
   if (calm.matches || document.hidden || !document.startViewTransition) {
     takeLook(name);
     return;
   }
-  const core = get("ring").getBoundingClientRect();
+  const core = get("wave").getBoundingClientRect();
   root.style.setProperty("--from-x", `${core.x + core.width / 2}px`);
   root.style.setProperty("--from-y", `${core.y + core.height / 2}px`);
   root.style.viewTransitionName = "look";
@@ -74,26 +73,23 @@ function changeLook(name) {
   change.finished.catch(() => {});
 }
 
-function nextLook() {
-  const others = Object.keys(LOOKS).filter(name => !seenLooks.includes(name));
-  const name = others[Math.floor(Math.random() * others.length)];
-  changeLook(name);
-  ask("desk", "look", name);
-}
-
-function waitForNextLook() {
-  looksChangeIn = SOONEST_CHANGE + Math.random() * (LATEST_CHANGE - SOONEST_CHANGE);
-}
-
-function tickLook() {
-  // Not while nobody sees it, and not while the owner has to decide something.
-  if (lookStays || isCalm() || document.hidden || card || countdown) return;
-  if (--looksChangeIn <= 0) nextLook();
-}
-
-function showLook({look: name, look_stays: stays}) {
+function showLook({look: name, look_stays: stays, look_asked: isAsked}) {
   lookStays = stays === true;
+  const isOther = name !== look() && Object.hasOwn(LOOKS, name);
+  if (lookStays && !isOther && !isAsked && chosenLook() !== look()) {
+    keepWhatIsSeen();
+    return;
+  }
+  if (lookStays || isOther || isAsked) root.toggleAttribute("data-own", true);
   if (name) changeLook(name);
+}
+
+function keepWhatIsSeen() {
+  // That can be its own colour, and not the one Jarvis started with.
+  const name = chosenLook();
+  if (name === look()) return;
+  chooseLook(name);
+  ask("desk", "look", name);
 }
 
 function openLooks(trigger) {
@@ -102,18 +98,18 @@ function openLooks(trigger) {
   stays.type = "checkbox";
   stays.addEventListener("change", () => {
     lookStays = stays.checked;
-    waitForNextLook();
+    if (lookStays) keepWhatIsSeen();
     ask("desk", "look_stays", lookStays);
   });
   const label = make("label", "check");
   label.append(stays, make("span", "", "Keep this colour"));
   const update = () => {
     stays.checked = lookStays;
-    for (const button of list.querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.look === look());
+    for (const button of list.querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.look === chosenLook());
   };
   list.append(...Object.entries(LOOKS).map(([name, words]) => {
     const button = makeButton("", words, () => {
-      changeLook(name);
+      chooseLook(name);
       ask("desk", "look", name);
     });
     button.dataset.look = name;
@@ -122,5 +118,5 @@ function openLooks(trigger) {
     return row;
   }));
   update();
-  openPop("Colours", trigger, [list, make("p", "faint", isCalm() ? "In the calm view they stay until Jarvis starts again." : "They change by themselves every minute or two."), label], {update});
+  openPop("Colours", trigger, [list, make("p", "faint", "They stay until Jarvis starts again."), label], {update});
 }

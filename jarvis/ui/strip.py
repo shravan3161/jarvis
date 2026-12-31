@@ -180,7 +180,7 @@ class _Windows:
         if event is None:
             _user.PostQuitMessage(0)
             return
-        look = _Look(event["text"], event["asks"], *_screen_of(event["window"]), _neon_of(self._look_now()))
+        look = _Look(event["text"], event["asks"], *screen_of(event["window"]), _neon_of(self._look_now()))
         if look != self._look:
             self._look = look
             self._place_strip()
@@ -195,10 +195,10 @@ class _Windows:
         needed = px(MARGIN) + self._width(look.text, TEXT_FONT) + sum(px(GAP) + width for width in widths) + edge
         width = min(needed, px(LONGEST))
         left, top, right, _ = look.screen
-        _place(self._strip, (left + right - width) // 2, top, width, height, HWND_TOPMOST)
+        place(self._strip, (left + right - width) // 2, top, width, height, HWND_TOPMOST)
         end = width - edge
         for number, button_width in zip(shown, widths):
-            _place(self._buttons[number], end - button_width, edge, button_width, px(BUTTON_HEIGHT))
+            place(self._buttons[number], end - button_width, edge, button_width, px(BUTTON_HEIGHT))
             end -= button_width + px(GAP)
         self._text_ends = end
         for number in CAPTIONS.keys() - shown:
@@ -208,7 +208,7 @@ class _Windows:
 
     def _place_frame(self, window: int) -> None:
         """Directly above the app's window, and not above all others: what the owner puts in front stays there."""
-        area = _area_of(window)
+        area = area_of(window)
         above = _user.GetWindow(window, GW_HWNDPREV) or HWND_TOP
         if above == self._frame and area == self._framed:
             return
@@ -219,7 +219,7 @@ class _Windows:
             if area != self._framed:
                 _user.SetWindowRgn(self._frame, _ring(right - left, bottom - top, self._look.px(LINE)), True)
             behind = HWND_TOP if _is_topmost(above) and not _is_topmost(window) else above
-            _place(self._frame, left, top, right - left, bottom - top, None if above == self._frame else behind)
+            place(self._frame, left, top, right - left, bottom - top, None if above == self._frame else behind)
         self._framed = area
 
     def _paint(self, window: int) -> None:
@@ -261,7 +261,7 @@ def _neon_of(look: str) -> int:
     return int(found[1], 16) if found else AMBER
 
 
-def _screen_of(window: int) -> tuple[tuple[int, int, int, int], int]:
+def screen_of(window: int) -> tuple[tuple[int, int, int, int], int]:
     """The part of its screen that the taskbar leaves free, and the scale there."""
     # The app may have closed its window a moment ago.
     screen = _user.MonitorFromWindow(window, NEAREST_SCREEN) or _user.MonitorFromWindow(None, PRIMARY_SCREEN)
@@ -272,7 +272,7 @@ def _screen_of(window: int) -> tuple[tuple[int, int, int, int], int]:
     return _sides(about.free), dpi.value
 
 
-def _area_of(window: int) -> tuple[int, int, int, int] | None:
+def area_of(window: int) -> tuple[int, int, int, int] | None:
     """None while nobody can see the window, because it is gone, minimised or on another desktop."""
     hidden, area = wintypes.DWORD(), wintypes.RECT()
     _dwm.DwmGetWindowAttribute(window, CLOAKED, ctypes.byref(hidden), ctypes.sizeof(hidden))
@@ -300,7 +300,7 @@ def _made(result: int) -> int:
     return result
 
 
-def _place(window: int, left: int, top: int, width: int, height: int, behind: int | None = None) -> None:
+def place(window: int, left: int, top: int, width: int, height: int, behind: int | None = None) -> None:
     """Shows a window there. behind: the one above it, or None if that stays as it is."""
     flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | (SWP_NOZORDER if behind is None else 0)
     _user.SetWindowPos(window, behind, left, top, width, height, flags)
@@ -416,7 +416,7 @@ class _Screen(ctypes.Structure):
     ]
 
 
-def _library(name: str, **functions: tuple[Any, ...]) -> ctypes.WinDLL:
+def library(name: str, **functions: tuple[Any, ...]) -> ctypes.WinDLL:
     """functions: what each of them gives back, and then what it takes. ctypes would cut handles down to 32 bits."""
     library = ctypes.WinDLL(name, use_last_error=True)
     for function, (gives, *takes) in functions.items():
@@ -429,7 +429,7 @@ _WINDOW, _DEVICE, _THING, _AT = wintypes.HWND, wintypes.HDC, wintypes.HANDLE, ct
 _INT, _UINT, _BOOL, _NAME = ctypes.c_int, wintypes.UINT, wintypes.BOOL, wintypes.LPCWSTR
 _FIRST, _SECOND, _RESULT = wintypes.WPARAM, wintypes.LPARAM, ctypes.c_ssize_t
 
-_user = _library(
+_user = library(
     "user32",
     RegisterClassExW=(wintypes.ATOM, _AT),
     UnregisterClassW=(_BOOL, _NAME, _THING),
@@ -462,7 +462,7 @@ _user = _library(
     FillRect=(_INT, _DEVICE, _AT, _THING),
     DrawTextW=(_INT, _DEVICE, _NAME, _INT, _AT, _UINT),
 )
-_gdi = _library(
+_gdi = library(
     "gdi32",
     CreateFontW=(_THING, *[_INT] * 5, *[_UINT] * 8, _NAME),
     CreateSolidBrush=(_THING, _UINT),
@@ -475,6 +475,6 @@ _gdi = _library(
     SetBkMode=(_INT, _DEVICE, _INT),
     RoundRect=(_BOOL, _DEVICE, *[_INT] * 6),
 )
-_dwm = _library("dwmapi", DwmGetWindowAttribute=(_INT, _WINDOW, _UINT, _AT, _UINT))
-_shcore = _library("shcore", GetDpiForMonitor=(_INT, _THING, _INT, _AT, _AT))
-_instance = _library("kernel32", GetModuleHandleW=(_THING, _NAME)).GetModuleHandleW(None)
+_dwm = library("dwmapi", DwmGetWindowAttribute=(_INT, _WINDOW, _UINT, _AT, _UINT))
+_shcore = library("shcore", GetDpiForMonitor=(_INT, _THING, _INT, _AT, _AT))
+_instance = library("kernel32", GetModuleHandleW=(_THING, _NAME)).GetModuleHandleW(None)

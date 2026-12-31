@@ -111,7 +111,7 @@ BUTTONS: dict[str, tuple[list[list[Any]], str]] = {
     **{f"#{name}": (desk("programs", True), "pop: What is using this PC") for name in ("cpu", "ram", "fan-system")},
     "#fan-disks": (desk("windows_page", "pc"), ""), "#fan-usb": (desk("usb"), ""), "#energy": (desk("windows_page", "battery"), ""),
     "#bin-open": (desk("windows_page", "bin"), ""), "#bin-empty": (desk("empty_bin"), ""), "#net": (desk("windows_page", "network"), ""), "#mute": (desk("mute", True), ""),
-    "#refresh": (desk("refresh"), ""), "#minimise": (desk("minimise"), ""), "#view": (desk("calm", True), 'document.documentElement.dataset.view === "calm"'), "#full-screen": (desk("full_screen"), ""), "#close": (desk("close"), ""),
+    "#refresh": (desk("refresh"), ""), "#minimise": (desk("minimise"), ""), "#full-screen": (desk("full_screen"), ""), "#close": (desk("close"), ""),
     "#picture": (desk("picture", "open"), ""), "[data-picture=run]": (desk("picture", "run", True), ""),
     **{f"[data-picture={name}]": (desk("picture", name), "") for name in ("previous", "next", "folder")},
     "#month-back": ([], "month: -1"), "#month-on": ([], "month: 1"),
@@ -166,9 +166,6 @@ def test_every_button_does_something(desktop: Page) -> None:
         # Back to where it was
         if name == "#large":
             click(desktop, name)
-        if name == "#view":
-            click(desktop, name)
-            assert calls(desktop) == desk("calm", False)
         if pop(desktop) or desktop.run(LAUNCHER):
             desktop.key("Escape")
             settle(desktop, 0.03)
@@ -183,7 +180,7 @@ def test_the_same_with_the_keyboard(desktop: Page) -> None:
     """Whoever can't use a mouse presses Enter. The ring has its own keys, see test_page_use."""
     wrong = {}
     for name, (asks, shows) in buttons(desktop).items():
-        if name in ("#send", "#ring", "#large", "#view", "#month-back", "#month-on"):
+        if name in ("#send", "#ring", "#large", "#month-back", "#month-on"):
             continue
         desktop.run("s => document.querySelector(s).focus()", name)
         desktop.key("Enter")
@@ -226,16 +223,15 @@ def test_the_mouse_reaches_everything(edge: HeadlessEdge, tmp_path: Path, size: 
 
 @pytest.mark.parametrize("size", SIZES)
 def test_the_calm_view(edge: HeadlessEdge, tmp_path: Path, size: str) -> None:
-    """It hides panels, and what is left can be reached, also with the longest of everything and while Jarvis works."""
+    """All that can be seen can be reached, also with the longest of everything and while Jarvis works."""
     page = new_page(edge, size)                                                                                           # noqa: F811
     show(page, tmp_path)
     missed = {}
     for name in ("usual", "full", "bare"):
-        send(page, *getattr(desk_data, name)(), choices(calm=True), {"type": "mic", "state": "on"}, {"type": "can_stop", "on": True}, state("idle"),
+        send(page, *getattr(desk_data, name)(), choices(), {"type": "mic", "state": "on"}, {"type": "can_stop", "on": True}, state("idle"),
              {"type": "step", "id": "s1", "label": "Searching the web", "detail": "", "status": "running", "seconds": 0})
         settle(page)
-        assert page.run('document.documentElement.dataset.view') == "calm"
-        assert page.run('["news", "notes", "links", "fan-system"].filter(id => document.getElementById(id).checkVisibility())') == []
+        assert page.run('["news", "notes", "links"].filter(id => document.getElementById(id).checkVisibility())') == []
         if found := page.run(MISSED):
             missed[name] = found
     assert missed == {} and page.errors() == []
@@ -243,9 +239,115 @@ def test_the_calm_view(edge: HeadlessEdge, tmp_path: Path, size: str) -> None:
         send(page, card())
         settle(page)
         assert page.run('document.getElementById("stop").getBoundingClientRect().right <= document.getElementById("card").getBoundingClientRect().left'), "Stop stays free"
-    send(page, choices(calm=False))
-    assert page.run('document.documentElement.dataset.view') == "full"
+    assert page.run('["view", "ring", "space", "stage"].filter(id => document.getElementById(id))') == [], "nothing is left of the other view"
     page.close()
+
+
+def calm(edge: HeadlessEdge, folder: Path, size: str = "screen") -> Page:                                                 # noqa: F811
+    page = new_page(edge, size)                                                                                           # noqa: F811
+    show(page, folder)
+    send(page, *usual(), choices(look_stays=False), {"type": "mic", "state": "on"}, state("idle"))
+    settle(page)
+    return page
+
+
+def test_the_calm_view_says_things_once(edge: HeadlessEdge, tmp_path: Path) -> None:
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    assert text_of(page, "#brief") == "Listening ready" and not page.run('document.getElementById("word").checkVisibility()')
+    send(page, state("idle") | {"hint": 'Say "Hey Jarvis", click the ring, or type below.'})
+    assert text_of(page, "#hint") == 'Say "Hey Jarvis", click the waveform, or type below.'
+    for name, words in (("listening", "Listening"), ("thinking", "Thinking"), ("speaking", "Speaking"), ("approval", "Needs your OK"), ("error", "Problem")):
+        send(page, state(name))
+        assert text_of(page, "#brief") == words
+    send(page, state("idle"), {"type": "mic", "state": "off"})
+    assert text_of(page, "#brief") == "Ready"
+    assert page.errors() == []
+    page.close()
+
+
+def test_the_buttons_of_the_calm_view(edge: HeadlessEdge, tmp_path: Path) -> None:
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    send(page, {"type": "recent_talks", "items": [{"id": "a", "title": "<b>Goa</b>", "when": "Today, 14:03", "is_current": True},
+                                                  {"id": "b", "title": "Mars", "when": "Yesterday, 14:03", "is_current": False}]})
+    assert text_of(page, "#recent-list") == "<b>Goa</b> Mars" and text_of(page, "#recent-list [aria-current]") == "<b>Goa</b>"
+    calls(page)
+    click(page, "#recent-list li:last-child button")
+    click(page, "#recent-all")
+    assert calls(page) == [["open_talk", "b"], ["open_talks"]]
+    click(page, "#wave")
+    assert calls(page) == [["talk"]]
+    assert "Call the dentist" in text_of(page, "#soon")
+    click(page, "#remind")
+    assert page.run('document.getElementById("pop").checkVisibility()')
+    assert page.errors() == []
+    page.close()
+
+
+def test_the_load_in_the_calm_view(edge: HeadlessEdge, tmp_path: Path) -> None:
+    """Amber from 75 percent and red from 85, and nothing else is amber."""
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    seen = 'getComputedStyle(document.querySelector("#cpu b")).color + getComputedStyle(document.querySelector("#cpu b"), "::before").content'
+    for percent, colour, words in ((74, "rgb(233, 236, 241)", "none"), (75, "rgb(245, 166, 35)", '"High"'), (84, "rgb(245, 166, 35)", '"High"'), (85, "rgb(242, 85, 90)", '"High"')):
+        send(page, gauges(cpu=percent))
+        settle(page, .4)
+        assert page.run(seen) == colour + words, percent
+    page.close()
+
+
+def test_the_colour_of_the_calm_view(edge: HeadlessEdge, tmp_path: Path) -> None:
+    """It has its own, whatever Jarvis started with, until the owner chooses one."""
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    neon = 'getComputedStyle(document.documentElement).getPropertyValue("--neon").trim()'
+    page.run('document.documentElement.dataset.look = "orange"')
+    assert page.run(neon) == "#4C8DFF"
+    calls(page)
+    click(page, "#colours")
+    assert page.run('document.querySelector(".looks [aria-pressed=true]").dataset.look') == "blue"
+    click(page, ".looks [data-look=green]")
+    assert ["desk", "look", "green"] in calls(page) and page.run(neon) != "#4C8DFF"
+    page.close()
+
+
+def test_a_colour_by_voice_in_the_calm_view(edge: HeadlessEdge, tmp_path: Path) -> None:
+    """What stays is what the owner sees, and what they ask for comes, also if it is the one Jarvis started with."""
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    neon, look = 'getComputedStyle(document.documentElement).getPropertyValue("--neon").trim()', "document.documentElement.dataset.look"
+    page.run('document.documentElement.dataset.look = "orange"')
+    calls(page)
+    send(page, choices(look="orange", look_stays=True, look_asked=False))
+    page.wait(f'{look} === "blue"')
+    assert ["desk", "look", "blue"] in calls(page) and page.run(neon) == "#4C8DFF"
+    page.run('document.documentElement.dataset.look = "orange"; document.documentElement.removeAttribute("data-own")')
+    send(page, choices(look="orange", look_stays=False, look_asked=True))
+    assert page.run(look) == "orange" and page.run(neon) != "#4C8DFF"
+    page.close()
+
+
+def test_finished_steps_are_one_row(edge: HeadlessEdge, tmp_path: Path) -> None:
+    """All tasks together in the calm view, and a click shows them."""
+    page = calm(edge, tmp_path)                                                                                           # noqa: F811
+    for task in ("a", "b"):
+        send(page, *({"type": "step", "id": f"{task}{n}", "label": f"Step {task}{n}", "detail": "", "status": "done", "seconds": .5} for n in range(3)), state("idle"))
+    settle(page)
+    assert text_of(page, "#steps") == "Completed 6 steps · 3.0 s"
+    click(page, "#steps .task button")
+    assert page.run('[...document.querySelectorAll("#steps .step")].filter(e => e.checkVisibility()).length') == 6
+    page.close()
+
+
+def test_the_newest_conversations_of_a_running_app(live: Callable[..., Any]) -> None:                                    # noqa: F811
+    p = live()
+    page, j = p.page, p.jarvis                                                                                            # noqa: F811
+    titles = '[...document.querySelectorAll("#recent-list button")].map(e => e.textContent)'
+    j.ask("say One.")
+    page.wait(f'{titles}.join() === "say One."')
+    j.app.new_conversation()
+    page.wait('!document.querySelector("#recent-list [aria-current]")')
+    j.ask("say Two.")
+    page.wait(f'{titles}.join() === "say Two.,say One."')
+    page.run('document.querySelector("#recent-list li:last-child button").click()')
+    page.wait('document.querySelector("#recent-list [aria-current]")?.textContent === "say One."')
+    assert "One." in text_of(page, "#log") and "Two." not in text_of(page, "#log")
 
 
 def test_what_has_no_value_yet_stands_back(page: Page) -> None:                                                           # noqa: F811

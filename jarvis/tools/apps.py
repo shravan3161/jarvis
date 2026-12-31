@@ -36,6 +36,7 @@ from jarvis.safety.urls import (
     sent_along,
     values_in,
 )
+from jarvis.tools.beside import LOOK_EVERY, OPENING_SECONDS, has_tabs, wait_beside, windows_of_app
 from jarvis.tools.paths import check_again, must_exist, not_blocked, shown
 from jarvis.tools.writing import renew_page
 
@@ -49,17 +50,7 @@ if TYPE_CHECKING:
 LIST_IS_OLD_AFTER = 60.0
 MOST_CLOSEST = 5
 MOST_MATCHES = 8
-# How the title of a browser's window ends, behind that of the page in front. A web app that is installed has no such end.
-BROWSERS = {
-    "chrome.exe": "google chrome",
-    "msedge.exe": "microsoft edge",
-    "firefox.exe": "mozilla firefox",
-    "brave.exe": "brave",
-    "opera.exe": "opera",
-}
 CLOSING_SECONDS = 3.0
-OPENING_SECONDS = 5.5
-LOOK_EVERY = 0.2
 TOO_LONG = (
     f"This draft is too long for a web address, which can have {LONGEST_ADDRESS} characters. Shorten it. Or leave the "
     "text out of the address, and have use_app write it there."
@@ -136,18 +127,15 @@ def tools(s: Services) -> list[Any]:
             )
         s.token.check()
         app = found[0]
-        if windows := _windows_of_app(app.name, s.pc.windows()):
-            if s.pc.bring_to_front(windows[0].handle):
-                return f"{app.name} was already open — brought it to the front."
-            return f"{app.name} was already open, but Windows didn't let Jarvis bring it to the front."
+        if windows := windows_of_app(app.name, s.pc.windows()):
+            return f"{app.name} was already open{_show(s, app.name, windows[0], 0, ' — ')}"
         s.pc.open_app(app)
         s.apps.opened_at = time.monotonic()
         window = _new_window(s, app.name)
         if window is None:
             return f"Started {app.name}, but its window hasn't appeared yet."
-        if s.pc.bring_to_front(window.handle):
-            return f"Opened {app.name} and brought it to the front."
-        return f"Opened {app.name}, but Windows didn't let Jarvis bring it to the front."
+        # The first one may only be a picture that the app shows while it starts.
+        return f"Opened {app.name}{_show(s, app.name, window, OPENING_SECONDS, ' and ')}"
 
     @tool
     def close_app(name: str) -> str:
@@ -167,7 +155,7 @@ def tools(s: Services) -> list[Any]:
             raise ToolFailed(f'No open window matches "{name}". Open now: {open_now}.')
         if len(programs) > 1:
             raise ToolFailed(f'Several open apps match "{name}": {", ".join(programs)}.')
-        if not by_program and any(_has_tabs(window) for window in found):
+        if not by_program and any(has_tabs(window) for window in found):
             raise ToolFailed(
                 f'"{name}" is a page in {programs[0]}. Jarvis can\'t close one tab, and closing {programs[0]} would close '
                 "all of them, so nothing was closed. Ask the owner whether to close it all."
@@ -274,31 +262,16 @@ def _draft_card(draft: Draft, ruling: Ruling, level: Level) -> Card:
     )
 
 
-def _has_tabs(window: WindowInfo) -> bool:
-    end = BROWSERS.get(window.program.lower())
-    return end is not None and plain(window.title).endswith(end)
-
-
-def _windows_of_app(name: str, windows: list[WindowInfo]) -> list[WindowInfo]:
-    """The windows of an installed app, the one that was in front last first.
-
-    Stricter than for close_app, where the owner may mean a page or a document: Notepad with "Word list.txt" isn't Word,
-    and neither is WordPad.
-    """
-    wanted = set(plain(name).split())
-
-    def shares_words(window: WindowInfo) -> bool:
-        names = (window.program.rpartition(".")[0], window.description)
-        return any(words and (wanted <= words or words <= wanted) for words in (set(plain(n).split()) for n in names))
-
-    if found := windows_of_program(name, [window for window in windows if shares_words(window)]):
-        return found
-    # Windows runs Store apps and File Explorer under other names, but their titles are or end with their own.
-    return [
-        window
-        for window in windows_with_title(name, windows)
-        if not _has_tabs(window) and f" {plain(window.title)}".endswith(f" {plain(name)}")
-    ]
+def _show(s: Services, name: str, window: WindowInfo, seconds: float, joint: str) -> str:
+    """Puts it beside Jarvis if the owner wants that, and in front. Gives back the end of the sentence that says so."""
+    share = s.desk.split_screen if s.desk else None
+    beside = wait_beside(name, s.pc, share, s.token, time.monotonic() + seconds) if share else None
+    if share and not beside:
+        # What was there at first may be gone by now.
+        window = next(iter(windows_of_app(name, s.pc.windows())), window)
+    if not s.pc.bring_to_front((beside or window).handle):
+        return ", but Windows didn't let Jarvis bring it to the front."
+    return f"{joint}{'put it beside Jarvis, so both can be seen' if beside else 'brought it to the front'}."
 
 
 def _new_window(s: Services, name: str) -> WindowInfo | None:
@@ -306,7 +279,7 @@ def _new_window(s: Services, name: str) -> WindowInfo | None:
     until = time.monotonic() + OPENING_SECONDS
     while True:
         s.token.check()
-        if found := _windows_of_app(name, s.pc.windows()):
+        if found := windows_of_app(name, s.pc.windows()):
             return found[0]
         if time.monotonic() >= until:
             return None

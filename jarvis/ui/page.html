@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-look="{{look}}" data-view="{{view}}">
+<html lang="en" data-look="{{look}}"{{own}}>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
@@ -45,8 +45,8 @@
     <symbol id="i-previous" viewBox="0 0 24 24"><path class="solid" d="M19 6v12l-8.5-6zM6.5 6h3v12h-3z"/></symbol>
     <symbol id="i-large" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path class="solid" d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
-    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
-    <symbol id="i-unframe" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M5.500 5.500h13v13h-13z"/></symbol>
+    <symbol id="i-unframe" viewBox="0 0 24 24"><path d="M4.500 8.500h11v11h-11zM8.500 8.500v-4h11v11h-4"/></symbol>
     <symbol id="i-new" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4zM12 7.8v5.4M9.3 10.5h5.4"/></symbol>
     <symbol id="i-talks" viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.600-5.700M4.500 3v4.300h4.300M12 7.800V12l3 2"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="M19.500 11.500l-7.700 7.700a5 5 0 0 1-7-7l8.200-8.200a3.300 3.300 0 0 1 4.700 4.700l-8.100 8.100a1.700 1.700 0 0 1-2.400-2.400l7.200-7.200"/></symbol>
@@ -81,8 +81,6 @@
   </defs>
 </svg>
 
-<canvas id="space" aria-hidden="true"></canvas>
-
 <!-- All of it stands in the order of the Tab key. Where it is seen, the style sheets say. -->
 <main id="hud">
 
@@ -103,6 +101,8 @@
       <button type="button" id="large" class="bare icon" aria-label="Large conversation" title="Large conversation" aria-pressed="false"><svg><use href="#i-large"/></svg></button>
     </header>
     <div id="bar">
+      <!-- The voice: it moves with what is said, and a click on it begins to listen -->
+      <button type="button" id="wave" aria-label="Talk to Jarvis" title="Click and talk (Ctrl+Space)"><i></i><i></i><i></i><i></i><i></i></button>
       <button type="button" id="mic" class="switch" data-is="loading" disabled><svg><use href="#i-mic"/></svg><span>Loading</span></button>
       <button type="button" id="voice" class="switch" data-is="on"><svg><use href="#i-speaker"/></svg><span>Voice on</span></button>
       <button type="button" id="attach" class="bare icon" aria-label="Attach files" title="Attach files or pictures. You can also drop them here, or paste a picture."><svg><use href="#i-clip"/></svg></button>
@@ -118,8 +118,9 @@
     </div>
   </section>
 
-  <section id="project" aria-label="What Jarvis is doing" data-frame="tab">
-    <p class="label">Project</p>
+  <div id="aside">
+  <section id="project" aria-label="What Jarvis is doing">
+    <p class="label">Activity</p>
     <p id="job">Ready for work</p>
     <div id="progress" aria-hidden="true"></div>
     <div id="activity">
@@ -134,6 +135,23 @@
     </div>
   </section>
 
+  <section id="recent" aria-label="Recent conversations">
+    <div class="head"><h2 class="label">Recent</h2><button type="button" id="recent-all" class="quiet" title="Earlier conversations (Ctrl+H)">All</button></div>
+    <ul id="recent-list"></ul>
+  </section>
+
+  <section id="rail" aria-label="Sound, brightness and colours">
+    <h2 class="label">Controls</h2>
+    <button type="button" id="mute" class="bare icon" aria-label="Mute" aria-pressed="false"><svg><use href="#i-speaker"/></svg></button>
+    <span data-now="volume">--</span>
+    <input type="range" id="volume" min="0" max="100" value="0" aria-label="Volume" disabled>
+    <svg aria-hidden="true"><use href="#i-bright"/></svg>
+    <span data-now="brightness">--</span>
+    <input type="range" id="brightness" min="0" max="100" step="5" value="0" aria-label="Brightness" disabled>
+    <button type="button" id="colours" class="bare icon" aria-label="Change the colour theme" title="Change the colour theme"><svg><use href="#i-colours"/></svg><span>Theme</span></button>
+  </section>
+  </div>
+
   <div id="alerts">
     <div id="countdown" role="alert" hidden>
       <p></p>
@@ -145,7 +163,7 @@
   <section id="left" aria-label="This PC">
     <div id="when">
       <button type="button" id="date" class="dial" title="Reminders of today">
-        <span class="faint" data-now="month">--</span><b data-now="day">--</b>
+        <span class="faint" data-now="month">--</span><b data-now="day">--</b><span data-now="today"></span>
       </button>
       <p id="digital"><span data-now="weekday">--</span><b data-now="time">--:--</b><small data-now="seconds">--</small></p>
     </div>
@@ -158,7 +176,11 @@
       <button type="button" id="bin-empty" class="small-button" title="Empty the Recycle Bin" disabled>Empty</button>
     </div>
     <p id="uptime"><span class="label">PC on for</span> <span data-now="uptime">--</span></p>
-    <p id="next-up"><span class="label">Next</span> <span data-now="next">No reminders</span></p>
+    <div id="next-up">
+      <span class="label">Next up</span> <span data-now="next">No reminders</span>
+      <button type="button" id="remind" class="quiet" title="Add a reminder for today">+ Add</button>
+      <ul id="soon"></ul>
+    </div>
     <ul id="folders" aria-label="Folders">
       <li><button type="button" data-folder="desktop">Desktop</button></li>
       <li><button type="button" data-folder="music">Music</button></li>
@@ -173,24 +195,14 @@
       <button type="button" data-power="restart"><svg><use href="#i-restart"/></svg>Restart</button>
       <button type="button" data-power="lock"><svg><use href="#i-lock"/></svg>Lock</button>
     </div>
-    <div id="search" role="search" data-frame="search">
+    <div id="search" role="search">
       <label class="label" for="search-words">Search Google</label>
       <input id="search-words" type="text" placeholder="Search the web" autocomplete="off" spellcheck="false">
     </div>
   </section>
 
-  <section id="rail" aria-label="Sound, brightness and colours">
-    <button type="button" id="mute" class="bare icon" aria-label="Mute" aria-pressed="false"><svg><use href="#i-speaker"/></svg></button>
-    <span data-now="volume">--</span>
-    <input type="range" id="volume" min="0" max="100" value="0" aria-label="Volume" disabled>
-    <svg aria-hidden="true"><use href="#i-bright"/></svg>
-    <span data-now="brightness">--</span>
-    <input type="range" id="brightness" min="0" max="100" step="5" value="0" aria-label="Brightness" disabled>
-    <button type="button" id="colours" class="bare icon" aria-label="Change the colour theme" title="Change the colour theme"><svg><use href="#i-colours"/></svg></button>
-  </section>
-
   <section id="second" aria-label="Pictures, music and network">
-    <div id="frame" data-frame="photo">
+    <div id="frame">
       <p class="label"><span data-now="picture">Pictures</span><span data-now="picture-number"></span></p>
       <button type="button" id="picture" title="Open this picture"><img alt="" hidden></button>
       <div class="keys">
@@ -221,29 +233,6 @@
     </div>
   </section>
 
-  <section id="centre" aria-label="Jarvis">
-    <div id="title" aria-hidden="true"><canvas id="trace"></canvas><i id="flare"></i><p id="logo">J.A.R.V.I.S.</p></div>
-    <div id="stage">
-      <svg class="layer arcs" aria-hidden="true"></svg>
-      <svg class="layer compass" aria-hidden="true"></svg>
-      <button type="button" id="fan-system" class="fan" title="What is using this PC"><svg aria-hidden="true"></svg><canvas id="figure" aria-hidden="true"></canvas></button>
-      <button type="button" id="fan-disks" class="fan" title="Open This PC"><svg aria-hidden="true"></svg></button>
-      <button type="button" id="fan-usb" class="fan" title="Bluetooth and devices of Windows"><svg aria-hidden="true"></svg></button>
-      <button type="button" id="ring" aria-label="Talk to Jarvis" title="Click and talk (Ctrl+Space)">
-        <svg class="layer outer" aria-hidden="true"></svg>
-        <canvas class="layer" id="level" aria-hidden="true"></canvas>
-        <svg class="layer band" aria-hidden="true"></svg>
-        <svg class="layer sweep" aria-hidden="true"></svg>
-        <svg class="layer still" aria-hidden="true"></svg>
-        <svg class="layer inner" aria-hidden="true"></svg>
-        <svg class="layer chase" aria-hidden="true"></svg>
-        <svg class="layer disc" aria-hidden="true"></svg>
-        <b id="last-seconds" aria-hidden="true"></b>
-      </button>
-      <button type="button" id="clock" title="Timer and reminders"><b data-now="time">--:--</b><span data-now="timer">Timer</span></button>
-    </div>
-  </section>
-
   <section id="links" aria-label="Links">
     <ul></ul>
     <button type="button" id="links-edit" class="bare icon" aria-label="Change the links" title="Change the links"><svg><use href="#i-pencil"/></svg></button>
@@ -255,7 +244,7 @@
   </section>
 
   <section id="right" aria-label="System, notepad and news">
-    <div id="system" data-frame="panel">
+    <div id="system">
       <h2 class="label">System</h2>
       <button type="button" id="cpu" title="What is using the processor"><span>CPU used</span> <b data-now="cpu">--</b><i></i></button>
       <button type="button" id="ram" title="What is using the memory"><span>RAM used</span> <b data-now="ram">--</b><i></i></button>
@@ -264,7 +253,7 @@
       <p><span>Voice</span> <button type="button" id="voice-name" class="quiet" title="Choose Jarvis's voice" disabled>built-in</button></p>
       <p class="cost" title="What Claude has cost since Jarvis started. ElevenLabs isn't included."><span>Claude, estimated</span> <b data-value="cost">--</b></p>
     </div>
-    <div id="notes" data-frame="note">
+    <div id="notes">
       <textarea id="note" aria-label="Notepad" placeholder="Write something down. It stays here." maxlength="20000" spellcheck="false"></textarea>
       <p class="label"><label for="note">Notepad</label><span data-now="note-state"></span></p>
     </div>
@@ -307,6 +296,7 @@
     </div>
     <ul id="launcher-list"></ul>
     <p id="launcher-note" class="faint"></p>
+    <label class="check"><input id="split-screen" type="checkbox" checked> <span>Open apps beside Jarvis</span></label>
   </div>
 
   <div id="pop" role="dialog" aria-labelledby="pop-title" hidden>
@@ -317,15 +307,16 @@
 
 <!-- The month. Every day opens its reminders. -->
 <header id="strip">
+  <p id="brand"><b>Jarvis</b><i></i><span id="brief" role="status">Getting ready</span></p>
   <div id="month">
     <button type="button" id="month-back" class="bare" aria-label="The month before">&#8249;</button>
     <b id="month-name"></b>
     <button type="button" id="month-on" class="bare" aria-label="The next month">&#8250;</button>
   </div>
   <ol id="days" aria-label="Days of the month"></ol>
-  <button type="button" id="view" class="bare icon"><svg><use href="#i-apps"/></svg><span></span></button>
+  <button type="button" id="expand" class="bare icon" title="Make Jarvis large again (F11)" hidden><svg aria-hidden="true"><use href="#i-large"/></svg><span>Expand</span></button>
   <button type="button" id="minimise" class="bare icon" aria-label="Minimise" title="Minimise"><svg><use href="#i-minimise"/></svg></button>
-  <button type="button" id="full-screen" class="bare icon" aria-label="Full screen" title="Full screen (F11)"><svg><use href="#i-frame"/></svg></button>
+  <button type="button" id="full-screen" class="bare icon" aria-label="Maximise" title="Maximise (F11)"><svg><use href="#i-frame"/></svg></button>
   <button type="button" id="close" class="bare icon" aria-label="Close Jarvis" title="Close Jarvis"><svg><use href="#i-close"/></svg></button>
 </header>
 
@@ -427,18 +418,14 @@
   </div>
 </div>
 
-<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, view.js the calm view and the full one, figure.js and space.js what is
-     drawn in 3D, core.js the reactor, frames.js the edges of the boxes, and desk.js everything else. -->
+<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, wave.js the waveform of the voice, and
+     desk.js everything else. -->
 <script nonce="{{nonce}}">
 (() => {
 "use strict";
 {{page.js}}
 {{looks.js}}
-{{view.js}}
-{{figure.js}}
-{{space.js}}
-{{core.js}}
-{{frames.js}}
+{{wave.js}}
 {{desk.js}}
 start();
 })();

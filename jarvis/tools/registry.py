@@ -434,7 +434,7 @@ def _on_notepad(args: Any) -> str:
 
 
 def _colours(args: Any) -> str:
-    then = {"as_before": "", "stay": "stay", "change": "change by themselves"}[args.get("then", "as_before")]
+    then = {"as_before": "", "stay": "stay", "change": "until the next start"}[args.get("then", "as_before")]
     colour = args.get("colour", "same")
     return ", ".join(filter(None, ("" if colour == "same" else colour, then)))
 

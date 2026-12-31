@@ -12,6 +12,7 @@ import re
 import shutil
 import threading
 import time
+import types
 import winreg
 from datetime import datetime, timedelta
 from io import BytesIO
@@ -1685,7 +1686,7 @@ def test_g04_open_app_waits_for_the_window(real: Bench) -> None:
 
 
 def test_g04_open_app_that_shows_no_window(real: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
-    change_number(monkeypatch, "jarvis.tools.apps", 5.5, 0.3)
+    change_number(monkeypatch, "jarvis.tools.apps", 5.0, 0.3, "OPENING")
     real.pc.shows_windows = False
     assert real.text("open_app", name="Word") == "Started Word, but its window hasn't appeared yet."
     assert real.pc.calls == [("open_app", "Word")]
@@ -1703,6 +1704,23 @@ def test_g04_open_app_is_stopped_while_it_waits(real: Bench) -> None:
     began = time.monotonic()
     assert real.run("open_app", token, name="Word").status == "stopped"
     assert time.monotonic() - began < 3 and real.pc.calls == [("open_app", "Word")]
+
+
+def test_g04_open_app_beside_jarvis(real: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The picture that an app shows while it starts isn't its window. What can't be moved only comes to the front."""
+    change_number(monkeypatch, "jarvis.tools.apps", 5.0, 0.5, "OPENING")
+    picture, word = WindowInfo(7, "Word", "WINWORD.EXE", "Microsoft Word"), WindowInfo(8, "Document1 - Word", "WINWORD.EXE", "Microsoft Word")
+    asked: list[int] = []
+    real.services.desk = types.SimpleNamespace(split_screen=lambda handle: asked.append(handle) or handle == 8)
+    real.pc.shows_windows = False
+    real.pc.open_windows = []
+    threading.Timer(0.1, lambda: real.pc.open_windows.append(picture)).start()
+    threading.Timer(0.3, lambda: real.pc.open_windows.__setitem__(slice(None), [word])).start()
+    assert real.text("open_app", name="Word") == "Opened Word and put it beside Jarvis, so both can be seen."
+    assert set(asked) == {7, 8} and real.pc.calls == [("open_app", "Word"), ("bring_to_front", 8)]
+    assert real.text("open_app", name="Word") == "Word was already open \u2014 put it beside Jarvis, so both can be seen."
+    real.pc.open_windows = [picture]
+    assert real.text("open_app", name="Word") == "Word was already open \u2014 brought it to the front."
 
 
 @pytest.mark.parametrize("app, title, program, description, is_it", [

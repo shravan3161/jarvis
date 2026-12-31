@@ -47,6 +47,7 @@ def test_the_three_files_name_the_same_looks() -> None:
 def test_a_start_with_these_colours(look: str) -> None:
     """The page comes with them, so that nobody sees others for a moment."""
     assert f'<html lang="en" data-look="{look}">' in bridge.build_page(look)
+    assert f'<html lang="en" data-look="{look}" data-own>' in bridge.build_page(look, look_stays=True)
 
 
 # A second of the page's clock is over after a hundredth of one. Whatever moves keeps its time. What the page tells Python about its colours is written down with

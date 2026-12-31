@@ -119,14 +119,14 @@ function hasMoreBelow(box) {
   return range.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 1;
 }
 
-// A click on the ring, or its key: the owner wants to say something now.
+// A click on the waveform, or its key: the owner wants to say something now.
 let inFrontSince = 0;
 let hasSpokenUpAt = -TOO_SOON;
 
 function speakUp(event) {
   // When it was pressed. On a busy PC the page hears of it later, and of two clicks at different times.
   const now = event.timeStamp;
-  // One click can do two things: bring the window to the front, and hit the ring by chance. That mustn't end a job.
+  // One click can do two things: bring the window to the front, and hit the waveform by chance. That mustn't end a job.
   const isByChance = body.dataset.state === "thinking" && now - inFrontSince < JUST_IN_FRONT;
   // The next click ends the sentence, so whoever double-clicks would send half of one.
   const isSecond = now - hasSpokenUpAt < TOO_SOON;
@@ -137,6 +137,11 @@ function speakUp(event) {
 
 // The state. Between two other states Jarvis is often idle for a moment, which would only flicker.
 
+const BRIEFLY = {
+  starting: "Getting ready", no_key: "Needs a key", listening: "Listening", thinking: "Thinking", speaking: "Speaking",
+  approval: "Needs your OK", error: "Problem",
+};
+const WHILE_IDLE = {on: "Listening ready", loading: "Getting ready"};
 let idle = null;
 let idleTimer = 0;
 
@@ -164,8 +169,9 @@ function showState({state, word, hint}) {
   body.dataset.state = state;
   watchStart();
   get("word").textContent = word;
-  fans.word.textContent = word;
-  get("hint").textContent = hint;
+  // Python still speaks of the ring, which was where the waveform is now.
+  get("hint").textContent = hint.replaceAll("the ring", "the waveform");
+  sayBriefly();
   giveSign();
   if (state === "idle") foldSteps();
   if (state !== "listening" && state !== "speaking") hearNothing();
@@ -173,10 +179,16 @@ function showState({state, word, hint}) {
   showJob();
 }
 
+function sayBriefly() {
+  const {state, ear} = body.dataset;
+  const words = BRIEFLY[state] ?? WHILE_IDLE[ear] ?? "Ready";
+  // A screen reader reads out every change, also one to the same words.
+  if (get("brief").textContent !== words) get("brief").textContent = words;
+}
+
 function showBattery(text) {
   // "82%" runs on it. "82%, charging" doesn't, and neither does "none".
   isOnBattery = text.endsWith("%");
-  wakeScene();
 }
 
 // Markdown: text is split into blocks, and each block knows how to draw itself.
@@ -735,7 +747,13 @@ function showStep({id, label, detail, status, seconds}) {
 }
 
 function foldSteps() {
-  // A task has ended, so one line stands for all of its steps until the owner wants to see them.
+  // A task has ended, so one line stands for all steps, also those of the tasks before, until the owner wants to see them.
+  if ([...steps.values()].some(step => !step.task)) {
+    for (const step of steps.values()) {
+      step.task?.remove();
+      step.task = null;
+    }
+  }
   const done = [...steps.values()].filter(step => !step.task);
   if (!done.length || done.some(({row}) => ["running", "waiting"].includes(row.dataset.status))) return;
   const good = done.filter(({row}) => row.dataset.status === "done").length;
@@ -850,7 +868,7 @@ function closeCard({id}) {
 
 function setCovered(isCovered) {
   // The keyboard mustn't get lost in what the card lies over. In a narrow window that is the conversation.
-  for (const id of ["right", "weather", "links", "project"]) get(id).inert = isCovered || (id !== "right" && body.classList.contains("large"));
+  for (const id of ["project", "recent", "rail"]) get(id).inert = isCovered;
   for (const part of [log, get("notices"), get("examples")]) part.inert = isCovered && narrow.matches;
 }
 
@@ -891,7 +909,6 @@ function showCountdown() {
   const text = `${countdown.text} ${when}`;
   // A screen reader reads out every change, also one to the same words.
   if (line.textContent !== text) line.textContent = text;
-  get("last-seconds").textContent = countdown.at ? "" : seconds;
 }
 
 function showLine(text) {
@@ -1174,6 +1191,17 @@ function makeModelRow({id, name, about, price}) {
 
 let talksTimer = 0;
 
+function showRecent({items}) {
+  get("recent-list").replaceChildren(...items.map(({id, title, when, is_current: isCurrent}) => {
+    const button = makeButton("", title, () => ask("open_talk", id));
+    button.title = `${title}\n${when}`;
+    if (isCurrent) button.setAttribute("aria-current", "true");
+    const row = make("li");
+    row.append(button);
+    return row;
+  }));
+}
+
 function showTalksPanel(event) {
   const panel = get("talks-panel");
   if (event.open && panel.hidden) get("talks-words").value = "";
@@ -1223,6 +1251,7 @@ function allowPanels() {
   get("voice-name").disabled = !hasVoicePanel || mustWait;
   get("model-name").disabled = mustWait;
   get("talks").disabled = mustWait;
+  get("recent-all").disabled = mustWait;
 }
 
 // Events from Python
@@ -1277,6 +1306,7 @@ const actions = {
   mic: ({state}) => {
     showSwitch("mic", state, MIC[state]);
     body.dataset.ear = state;
+    sayBriefly();
   },
   voice: ({on}) => showSwitch("voice", on ? "on" : "off", on ? "Voice on" : "Voice off"),
   can_stop: ({on}) => {
@@ -1296,7 +1326,6 @@ const actions = {
   countdown_close: () => {
     countdown = null;
     get("countdown").hidden = true;
-    get("last-seconds").textContent = "";
     allowPanels();
   },
   hint: ({text}) => showLine(text),
@@ -1311,6 +1340,7 @@ const actions = {
   model_used: ({text}) => showNameOn(get("model-name"), text, "Choose the model that thinks for Jarvis"),
   model_panel: showModelPanel,
   talks_panel: showTalksPanel,
+  recent_talks: showRecent,
   recalled: recall,
 };
 
@@ -1332,7 +1362,7 @@ function connectControls() {
   const clicks = {
     // The second half of a double click would send the same words again if Python hasn't taken them yet.
     send: event => event.detail < 2 && send(),
-    ring: speakUp,
+    wave: speakUp,
     stop: () => ask("stop"),
     new: () => ask("new_conversation"),
     mic: () => ask("set_mic", get("mic").dataset.is !== "on"),
@@ -1349,6 +1379,7 @@ function connectControls() {
     "model-price": () => ask("open_price_page"),
     "model-done": () => ask("close_model_panel"),
     talks: () => ask("open_talks"),
+    "recent-all": () => ask("open_talks"),
     attach: () => get("files").click(),
     "talks-done": () => ask("close_talks"),
     "talks-keep": () => ask("keep_talks", get("talks-keep").checked),
@@ -1417,8 +1448,6 @@ function connectControls() {
 function showLarge() {
   const isLarge = body.classList.toggle("large");
   get("large").setAttribute("aria-pressed", isLarge);
-  for (const id of ["second", "centre"]) get(id).inert = isLarge;
-  setCovered(Boolean(card));
   follow();
 }
 
@@ -1456,11 +1485,9 @@ function connectPython() {
 
 function start() {
   Object.assign(actions, deskActions);
-  drawCore();
   drawLevel();
   startDesk();
   takeLook(look());
-  startScene();
   connectControls();
   watchStart();
   setInterval(() => {

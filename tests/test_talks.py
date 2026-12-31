@@ -14,7 +14,7 @@ from bench import Bench, real_bench
 from helpers import wait_until
 from jarvis.archive import Archive, Turn
 from jarvis.brain.history import LONGEST_PAST, NOT_ANSWERED
-from jarvis.talkspanel import DELETED, NONE_YET, NOT_FOUND, TalksPanel, when_text
+from jarvis.talkspanel import DELETED, MOST_RECENT, NONE_YET, NOT_FOUND, TalksPanel, when_text
 from running import Jarvis
 from test_history import NOW, conversation, sent, text
 
@@ -222,6 +222,27 @@ def test_the_panel(archive: Archive, clock: Clock) -> None:
     panel.close()
     assert events[-1]["open"] is False and events[-2]["open"] is True
     assert when_text("2026-03-01T09:05:00", clock.time) == "1 March 2026, 09:05"
+
+
+def test_the_newest_ones(archive: Archive, clock: Clock) -> None:
+    """They stand beside the conversation, also while the panel is closed."""
+    events: list[dict[str, Any]] = []
+    panel = TalksPanel(archive, events.append, lambda job: job(), lambda path: path.unlink(), clock)
+    for n in range(MOST_RECENT + 2):
+        say(archive, f"talk {n}", "yes")
+        panel.listen({"type": "reply_close"})
+        assert events[-1]["type"] == "recent_talks" and [i["title"] for i in events[-1]["items"] if i["is_current"]] == [f"talk {n}"]
+        new(archive, clock, 60)
+    assert [i["title"] for i in events[-1]["items"]] == [f"talk {n + 2}" for n in reversed(range(MOST_RECENT))]
+    panel.listen({"type": "cleared"})
+    assert not any(i["is_current"] for i in events[-1]["items"])
+    told = len(events)
+    panel.listen({"type": "cleared"})
+    panel.listen({"type": "level"})
+    assert len(events) == told, "nothing has changed"
+    gone = events[-1]["items"][0]["id"]
+    panel.delete(gone)
+    assert gone not in [i["id"] for i in events[-1]["items"]]
 
 
 def test_an_empty_panel(archive: Archive) -> None:

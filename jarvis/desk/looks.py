@@ -1,4 +1,4 @@
-"""The names of the window's colours. The page changes them every minute or two, and every start begins with others."""
+"""The names of the window's colours. Every start begins with others, unless the owner keeps one."""
 
 from __future__ import annotations
 

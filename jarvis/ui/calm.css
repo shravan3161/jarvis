@@ -1,161 +1,383 @@
-/* The calm view: the reactor, the conversation, and beside them only what one looks at every day. Every panel is still there,
-   in the full view, one click away. view.js changes between the two. A window with little room has a plan of its own, see the
-   end of desk.css, and that one is calm enough. */
+/* The look of the window: at the left the day and the PC, in the middle the conversation, at the right what Jarvis does and
+   did. Matte surfaces, one thin line, one colour. It lies over page.css and desk.css, which have the shapes underneath. */
 
-#view { display: none; }
+:root {
+  /* The colours. All greys are neutral, so that only --neon has a hue. It is the owner's look once they have chosen one. */
+  --bg: #0E1014;
+  --sheet: #151921;
+  --line: #252B36;
+  --text: #E9ECF1;
+  --muted: #97A1B0;
+  --edge: #3A4352;
+  --mid: #3A4352;
+  --dim: #333B49;
+  --rule: #252B36;
+  --deep: #1B202A;
+  --raised: #1B202A;
+  --field: #11141A;
+  --glass: rgb(255 255 255 / 4%);
+  --haze: rgb(255 255 255 / 8%);
+  --glow: rgb(255 255 255 / 14%);
+  --on-neon: #070B14;
+  --on-amber: var(--on-neon);
+  --focus: color-mix(in oklab, var(--neon) 55%, #FFFFFF);
+  --selection: color-mix(in srgb, var(--neon) 40%, var(--bg));
+  /* Amber is only for a PC that is short of something. What asks for the owner has the usual colour. */
+  --amber: var(--neon);
+  --warn: #F5A623;
+  --red: #F2555A;
+  --round: 12px;
+  --plain: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", sans-serif;
+  --panel: var(--plain);
+  --digits: var(--plain);
+  /* It grows with the window, but no longer than one reads well. */
+  font-size: clamp(9px, min(100vw / 128, 100vh / 70), 13.5px);
+}
+:root:is(:not([data-own]), [data-look="blue"]) { --neon: #4C8DFF; --spark: #8DB6FF; }
 
+:root {
+  background: var(--bg);
+
+  /* These have no place in this window. What they show is still kept up to date. */
+  :is(#month, #days, #second, #links, #drives, #bin, #uptime, #folders, #power, #search, #notes, #news, #swap,
+    #digital :is(span, small), #word, #progress, #favourites .talk, #favourites .orbit) { display: none; }
+  #dock::after { display: none; }
+
+  /* Buttons and fields, also in the panels and lists that open */
+  .label { font: 600 max(12px, 1.2rem)/1.4 var(--plain); letter-spacing: 0; text-transform: none; }
+  button { border-radius: 8px; border-color: var(--line); font-weight: 600; letter-spacing: 0; }
+  button:hover { border-color: var(--edge); }
+  button.main, button.yes { border-color: transparent; }
+  :is(button.main, button.yes):hover:not(:disabled) { background: color-mix(in oklab, var(--neon) 86%, #FFFFFF); }
+  button:is(.quiet, .bare, .link, .copy) { border-color: transparent; }
+  button.quiet:hover { background: none; }
+  :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea) { border-color: var(--line); border-radius: 8px; }
+  .panel > div { border-color: var(--line); border-top-width: 1px; border-radius: 16px; background: var(--sheet); }
+  .mark { border-radius: 50%; }
+  .code { overflow: hidden; border-radius: 8px; }
+
+  /* The top: who this is, how it is, and the window's own buttons */
+  #strip { height: max(40px, 4.2rem); align-items: center; gap: .4rem; padding: 0 1rem 0 2rem; }
+  #brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; font: 400 max(12px, 1.25rem)/1.4 var(--plain); color: var(--muted); }
+  #brand b { font: 600 max(14px, 1.5rem)/1.4 var(--plain); color: var(--text); }
+  #brand i { width: 7px; height: 7px; margin-right: -.3rem; border-radius: 50%; background: var(--muted); }
+  body:not([data-state="starting"], [data-state="idle"]) #brand i { background: var(--signal); }
+  body[data-state="idle"][data-ear="on"] #brand i { background: var(--neon); }
+  #strip > .icon { width: max(38px, 3.8rem); height: max(30px, 3rem); border-radius: 8px; color: #D5DAE2; }
+  #strip > .icon + .icon { margin-left: 0; }
+  #strip > .icon svg { width: max(17px, 1.7rem); height: max(17px, 1.7rem); stroke-width: 1.9; }
+  #strip > .icon:hover { color: #FFFFFF; background: var(--haze); }
+  #strip > #expand { width: auto; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; background: var(--raised); }
+  #expand span { font: 500 max(12px, 1.2rem)/1 var(--plain); }
+  #strip > #close:hover { background: #C93A40; }
+
+  /* The places. #left and #right are no boxes here, so that what is in them can stand one below the other. */
+  #hud {
+    --row: max(33px, 3.6rem);
+    grid-template: auto auto auto auto minmax(0, 1fr) auto / 24rem minmax(0, 1fr) 26rem;
+    gap: 1.1rem 2.4rem;
+    padding: .4rem 2rem 1.2rem;
+  }
+  :is(#left, #right) { display: contents; }
+  #when { grid-area: 1 / 1; }
+  #weather { grid-area: 2 / 1; }
+  #next-up { grid-area: 3 / 1; }
+  :is(#system, #energy) { grid-area: 4 / 1; }
+  #talk { grid-area: 1 / 2 / 6 / 3; }
+  #aside { grid-area: 1 / 3 / 7 / 4; min-height: 0; display: flex; flex-direction: column; gap: 1.1rem; }
+  #dock { grid-area: 6 / 2; }
+  #launcher { grid-area: 1 / 2 / 6 / 3; }
+  /* It gets a wider column, and covers neither Stop nor what is typed. */
+  #card { grid-area: 1 / 3 / 7 / 4; }
+  &:has(#card:not([hidden])) #hud { grid-template-columns: 24rem minmax(0, 1fr) 36rem; }
+  &:has(#card:not([hidden])) #aside { visibility: hidden; }
+
+  /* Cards */
+  :is(#weather, #next-up, #system, #project, #recent, #rail) { padding: 1.2rem 1.4rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); }
+  :is(#system, #project) > .label, #recent .label, #rail > .label, #next-up > .label { height: auto; padding: 0; text-align: left; font: 600 max(12px, 1.2rem)/1.5 var(--plain); color: var(--muted); }
+
+  /* The day */
+  #when { height: auto; display: flex; flex-direction: column-reverse; align-items: flex-start; padding: 0 .3rem .8rem; }
+  #digital { position: static; width: auto; padding: 0; border: 0; clip-path: none; background: none; text-align: left; }
+  #digital b { font: 300 5.2rem/1.1 var(--plain); letter-spacing: -.02em; }
+  #date { width: auto; aspect-ratio: auto; display: block; border-radius: 6px; background: none; }
+  #date > :is(svg, .faint, b) { display: none; }
+  #date span { font: 500 max(13px, 1.4rem)/1.6 var(--plain); color: var(--muted); }
+  #date:hover span { color: var(--text); }
+
+  /* The weather */
+  #weather { align-self: stretch; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; }
+  #weather p { order: 2; padding: 0; justify-items: start; text-align: left; font: 400 max(12px, 1.2rem)/1.45 var(--plain); color: var(--muted); }
+  #weather p::after, #weather small { display: none; }
+  #weather [data-now="sky"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #city { font: 600 max(13px, 1.35rem)/1.45 var(--plain); color: var(--text); }
+  #sky { width: auto; aspect-ratio: auto; display: flex; align-items: center; gap: .7rem; border-radius: 8px; background: none; }
+  #sky > svg:not(.sign) { display: none; }
+  #sky .sign { width: 3.6rem; height: 2.6rem; }
+  :is(#sky, #sky.long) b { font: 400 2.5rem/1 var(--plain); }
+
+  /* What comes next */
+  #next-up { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: center; }
+  #next-up > [data-now] { display: none; }
+  #remind { margin: -.3rem -.6rem; font: 500 max(12px, 1.2rem)/1.5 var(--plain); color: var(--muted); }
+  #remind:hover { color: var(--neon); text-decoration: none; }
+  #soon { grid-column: 1 / 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; font: 400 max(12px, 1.25rem)/1.5 var(--plain); }
+  #soon li { display: flex; gap: .9rem; }
+  #soon b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+  #soon span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The PC. The battery comes from another box of the page, and lies in the gap that the row of the voice leaves free. */
+  #system { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  #system > :is(p, button), #energy { height: var(--row); padding: 0; display: flex; align-items: center; gap: .8rem; border-radius: 6px; font: 400 max(12px, 1.25rem)/1 var(--plain); }
+  #system > :is(p, button) > span { font-weight: 400; color: var(--text); }
+  #system b, #energy :is(b, .faint) { font: 500 max(12px, 1.25rem)/1 var(--plain); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #system > button:hover, #energy:hover { background: var(--glass); }
+  #system > p:has(#voice-name) { margin-top: var(--row); }
+  #system i, #energy::after { content: ""; position: absolute; inset: auto 0 .2rem; width: auto; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--neon) var(--at, 0%), var(--rule) var(--at, 0%)); }
+  #system :is(#cpu, #ram).high { --neon: var(--warn); b { color: var(--warn); } }
+  #system :is(#cpu, #ram).critical { --neon: var(--red); b { color: var(--red); } }
+  #system :is(#cpu, #ram).high b::before { content: "High"; margin-right: .7rem; padding: .15rem .6rem; border-radius: 99px; font-size: max(11px, 1.05rem); background: color-mix(in srgb, currentColor 16%, transparent); }
+  #energy { z-index: 1; width: auto; aspect-ratio: auto; align-self: end; margin: 0 1.5rem calc(1.2rem + var(--row)); background: none; text-align: left; }
+  #energy > svg { display: none; }
+  #energy > .faint { color: var(--muted); }
+  #energy > .faint:first-of-type { display: block; font-size: 0; }
+  #energy > .faint:first-of-type::before { content: "Battery"; font-size: max(12px, 1.25rem); font-weight: 400; color: var(--text); }
+  #energy > :is(b, .faint:last-of-type) { order: 2; }
+  #energy > .faint:last-of-type { order: 1; margin-left: auto; }
+  #energy > b, #energy.mains > b { font-size: max(12px, 1.25rem); color: var(--text); }
+  #energy.mains :is(b, i), #energy.mains::after { display: none; }
+  :is(#voice-name, #model-name) { font: 500 max(12px, 1.25rem)/1.4 var(--plain) !important; border-radius: 6px; }
+  #voice-name { color: var(--text); }
+  #voice-name:hover:not(:disabled) { color: var(--neon); text-decoration: none; }
+
+  /* What Jarvis does. The words above the steps are only there while something runs. */
+  #project { flex: 0 1 auto; min-height: 12rem; max-height: 50%; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: .5rem; }
+  #job { padding: 0 2px; font: 500 max(13px, 1.3rem)/1.5 var(--plain); }
+  #project:not(:has(.step:is([data-status="running"], [data-status="waiting"]), #agents:not(.resting))) #job { display: none; }
+  #activity { grid-row: 3; overflow-x: hidden; font-size: max(12px, 1.2rem); line-height: 1.5; }
+  /* What is brought into sight stops below the part that fades out. */
+  #steps { padding-right: .3rem; scroll-padding-top: 2.6rem; }
+  .step { grid-template-columns: 7px minmax(0, 1fr) auto; gap: 0 .9rem; padding: .4rem 0; }
+  .step .how { font: 400 max(11px, 1.1rem)/1.5 var(--plain); }
+  .mark { width: 7px; height: 7px; border: 0; translate: 0 -1px; background: var(--edge); }
+  .step[data-status="done"] .mark { background: var(--edge); }
+  .task .mark { display: none; }
+  .task button { min-height: 28px; padding: .5rem .9rem; grid-template-columns: minmax(0, 1fr) auto; border-radius: 8px; background: var(--raised); color: var(--text); }
+  .task button:hover { color: var(--text); background: var(--haze); }
+  .task ~ .step { margin-left: .9rem; }
+
+  /* Earlier conversations */
+  #recent { flex: 0 1 auto; min-height: 8rem; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: .4rem; }
+  #recent-all { margin: -.3rem -.6rem; font: 500 max(12px, 1.2rem)/1.5 var(--plain); color: var(--muted); }
+  #recent-all:hover:not(:disabled) { color: var(--neon); text-decoration: none; }
+  #recent-list { overflow-y: auto; margin: 0 -.8rem; }
+  #recent-list:empty::before { content: "Nothing yet"; margin: 0 .8rem; font-size: max(12px, 1.25rem); color: var(--muted); }
+  #recent-list button { width: 100%; height: max(28px, 2.9rem); padding: 0 .8rem; border: 0; overflow: hidden; background: none; font: 400 max(12px, 1.25rem)/1.5 var(--plain); text-align: left; text-overflow: ellipsis; }
+  #recent-list button:focus-visible { outline-offset: -2px; }
+  #recent-list button:hover { background: var(--haze); }
+  #recent-list [aria-current] { color: var(--neon); }
+
+  /* Sound and colours */
+  #rail { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .7rem 1rem; }
+  #rail > :is(#brightness, [data-now="brightness"], svg) { display: none; }
+  #rail > .label { grid-area: 1 / 1 / 2 / 3; }
+  #rail > #colours { grid-area: 1 / 2 / 2 / 4; justify-self: end; width: auto; height: max(26px, 2.6rem); margin: -.3rem -.6rem -.3rem 0; padding: 0 .8rem; display: flex; align-items: center; gap: .6rem; border-radius: 8px; font: 500 max(12px, 1.2rem)/1 var(--plain); }
+  #rail > #colours:hover { color: var(--text); background: var(--haze); }
+  #rail .icon svg { width: max(17px, 1.8rem); height: max(17px, 1.8rem); color: var(--muted); }
+  #rail #colours svg { color: var(--neon); }
+  #rail > #mute { grid-area: 2 / 1; width: max(26px, 2.6rem); height: max(26px, 2.6rem); }
+  #rail > #volume { grid-area: 2 / 2; width: 100%; height: max(26px, 2.6rem); min-height: 0; margin: 0; writing-mode: horizontal-tb; direction: ltr; }
+  #rail > #volume::-webkit-slider-runnable-track { width: auto; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--neon) var(--at, 0%), var(--rule) var(--at, 0%)); box-shadow: none; }
+  #rail > #volume::-webkit-slider-thumb { width: 14px; height: 14px; margin: -5px 0 0; border-radius: 50%; box-shadow: none; }
+  #rail > span { grid-area: 2 / 3; min-width: 3em; text-align: right; font: 500 max(12px, 1.2rem)/1 var(--plain); }
+  #rail:not(:has(#volume:disabled)) #mute[aria-pressed="false"] + span::after { content: "%"; }
+
+  /* The conversation: as much height as there is, and no wider than one reads well. Its line of help stands above the input. */
+  #talk { justify-self: center; width: 100%; max-width: 82rem; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+  #talk > header { grid-area: 1 / 1; padding: 0; justify-content: flex-end; gap: .3rem; }
+  #talk > header .icon { width: max(28px, 3rem); height: max(28px, 3rem); display: grid; place-content: center; border-radius: 8px; color: var(--muted); }
+  #talk > header .icon:hover { color: var(--text); background: var(--haze); }
+  .state { flex: 1; justify-content: flex-start; padding: 0 .4rem; }
+  :is(#hint, #line) { overflow: hidden; font-size: max(12px, 1.2rem); text-overflow: ellipsis; white-space: nowrap; }
+  #log { padding: 1rem 1.2rem 2rem .4rem; border: 0; background: none; font-size: max(14px, 1.45rem); line-height: 1.65; }
+  #log { --fade: 0px; mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 2rem), transparent); }
+  #log.scrolled { --fade: max(36px, 4rem); }
+  /* The fade puts the conversation in a layer of its own, and these lie on it. */
+  :is(#examples, #more) { position: relative; z-index: 1; }
+  #more { margin: 0; justify-self: center; padding: .3rem 1.2rem; margin-bottom: .8rem; border: 1px solid var(--line); border-radius: 99px; background: var(--sheet); font: 500 max(12px, 1.15rem)/1.5 var(--plain); color: var(--muted); }
+  :is(#log, #examples) { margin-top: calc(var(--alerts, 0px) + min(.6rem, var(--alerts, 0px))); }
+
+  .turn { max-width: none; }
+  .turn + .turn { margin-top: 2.6rem; }
+  .turn > .label { margin-bottom: .5rem; font: 500 max(12px, 1.15rem)/1.5 var(--plain); color: var(--muted); }
+  .turn.jarvis > .label { color: var(--muted); }
+  .turn.jarvis { padding: 0; border: 0; }
+  .turn.you { display: flex; flex-direction: column; align-items: flex-end; }
+  .turn.you > :is(.said, .files) { max-width: 80%; padding: .8rem 1.5rem; border: 1px solid var(--line); border-radius: 16px 16px 4px 16px; background: #1C2330; }
+  .turn.you > .files { margin-top: .6rem; font: 400 max(12px, 1.2rem)/1.5 var(--plain); }
+  .turn.problem { padding: 1.2rem 1.5rem; border: 1px solid color-mix(in srgb, var(--red) 45%, var(--line)); border-radius: var(--round); background: var(--sheet); }
+  .recalled { text-align: center; }
+  .stretch > p:first-child { font-size: 1em; }
+  .stretch > * + * { margin-top: 1rem; }
+  .stretch > * + h3 { margin-top: 1.8rem; }
+  .stretch h3 { font-size: 1.08em; }
+  .stretch :not(pre) > code { border-radius: 4px; }
+  .stretch :is(th, td) { padding-block: .6rem; }
+  button.copy { font: 500 max(12px, 1.15rem)/1.5 var(--plain); }
+
+  /* Where it comes from: a pill for each page */
+  .sources { margin-top: 1.4rem; }
+  .sources ul { gap: .6rem; margin: .5rem 0 0; }
+  .sources li { max-width: 100%; }
+  .sources button { max-width: min(100%, 36rem); padding: .4rem 1.2rem; display: flex; gap: .7rem; border: 1px solid var(--line); border-radius: 99px; background: var(--sheet); font: 500 max(12px, 1.2rem)/1.6 var(--plain); color: var(--text); white-space: nowrap; }
+  .sources button:hover { border-color: var(--neon); text-decoration: none; background: var(--raised); }
+  .sources button bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sources button span { flex: 0 1 auto; min-width: 5rem; overflow: hidden; font-weight: 400; text-overflow: ellipsis; }
+
+  /* An empty conversation */
+  #examples { align-self: center; justify-self: center; width: 100%; max-width: 62rem; padding: 0; gap: .9rem; }
+  #examples p { justify-self: center; margin-bottom: .3rem; font: 500 max(13px, 1.4rem)/1.5 var(--plain); color: var(--muted); }
+  #examples button { width: 100%; padding: 1.1rem 1.5rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); font-size: max(13px, 1.3rem); }
+  #examples button::before { display: none; }
+  #examples button:hover { border-color: var(--edge); color: var(--text); background: var(--raised); }
+
+  /* The input floats at the end: the voice at its left, then what can be switched and attached, and at the right the way to send */
+  #bar { grid-area: 4 / 1; margin-top: .6rem; padding: .7rem; grid-template-columns: repeat(4, auto) minmax(0, 1fr) auto auto; gap: 0 .3rem; border: 1px solid var(--line); border-radius: 18px; background: var(--sheet); box-shadow: 0 8px 24px rgb(0 0 0 / 28%); }
+  #bar:focus-within { border-color: color-mix(in srgb, var(--neon) 55%, var(--line)); }
+  #bar button { height: max(34px, 3.6rem); border-radius: 12px; }
+  #bar :is(.icon, #send) { width: max(34px, 3.6rem); padding: 0; justify-content: center; }
+  #bar .icon svg, #send svg { width: max(17px, 1.9rem); height: max(17px, 1.9rem); }
+  #bar .icon { color: var(--muted); }
+  #bar .switch { width: auto; padding: 0 .9rem; flex-direction: row; gap: .6rem; border-color: transparent; background: none; font: 500 max(12px, 1.15rem)/1 var(--plain); color: var(--muted); }
+  #bar .switch svg { width: max(16px, 1.7rem); height: max(16px, 1.7rem); }
+  #bar :is(.switch, .icon):hover:not(:disabled) { background: var(--haze); color: var(--text); }
+  #bar #input { grid-area: 3 / 5; min-height: max(34px, 3.6rem); padding: calc(max(17px, 1.8rem) - .75em) 1rem; border: 0; outline: none; background: none; font-size: max(14px, 1.4rem); line-height: 1.5; }
+  #bar #stop { font: 600 max(12px, 1.2rem)/1 var(--plain); }
+  #bar #stop:disabled { display: none; }
+  #attached { grid-area: 2 / 1 / 3 / 8; padding-bottom: .5rem; }
+  #attached li { border-radius: 8px; }
+  #next { grid-area: 1 / 1 / 2 / 8; margin: 0; }
+
+  /* Five bars that move with the voice, see wave.js. While Jarvis thinks, they go up and down by themselves. */
+  #bar #wave { width: max(38px, 4rem); padding: 0; justify-content: center; gap: 3px; border-color: transparent; background: color-mix(in srgb, var(--signal) 14%, transparent); }
+  #bar #wave:hover { background: color-mix(in srgb, var(--signal) 26%, transparent); }
+  #wave i { width: 3px; height: 18px; border-radius: 2px; background: var(--signal); }
+  body[data-state="thinking"] #wave i { animation: wave 1.1s ease-in-out infinite alternate; }
+  #wave i:nth-child(2) { animation-delay: -.25s !important; }
+  #wave i:nth-child(3) { animation-delay: -.5s !important; }
+  #wave i:nth-child(4) { animation-delay: -.75s !important; }
+  #wave i:nth-child(5) { animation-delay: -1s !important; }
+
+  /* The apps */
+  #dock { justify-self: center; max-width: 100%; }
+  #favourites { height: auto; justify-content: center; gap: .3rem; padding: .5rem; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); }
+  #favourites li { flex: 0 1 auto; width: auto; min-width: 5.4rem; max-width: 13rem; }
+  #favourites button { height: 100%; padding: .6rem .8rem; grid-template-rows: auto auto; align-content: start; gap: .5rem; border-radius: 10px; font: 400 max(11px, 1.1rem)/1.3 var(--plain); }
+  #favourites button:hover { background: var(--haze); }
+  #favourites :is(.icon-of, button > svg) { width: 2.4rem !important; height: 2.4rem !important; }
+  #favourites button > svg { color: var(--muted) !important; }
+  /* The whole name, on a second and a third line if it has to be */
+  #favourites .name { display: -webkit-box; margin: 0; padding: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  .icon-of img { filter: none; }
+
+  /* What is said beside the conversation, and what opens over it */
+  #alerts { grid-area: 1 / 2 / 6 / 3; align-self: start; justify-self: center; width: 100%; max-width: 82rem; margin-top: max(32px, 3.4rem); }
+  .notice, #countdown { margin: 0 0 .5rem; padding: .8rem 1rem .8rem 1.4rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+  .notice.reminder { border-color: color-mix(in srgb, var(--neon) 45%, var(--line)); }
+  #countdown { font-size: max(13px, 1.35rem); }
+  #countdown.last { border: 1px solid var(--red); color: var(--text); background: var(--raised); }
+  :is(#launcher, #pop, #card) { border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); box-shadow: 0 16px 48px rgb(0 0 0 / 45%); }
+  #card { border-color: color-mix(in srgb, var(--neon) 55%, var(--line)); }
+  .card-head { padding-top: 1.6rem; background: none; }
+  .card-foot { border-color: var(--line); }
+  .block pre { border-radius: 8px; }
+  #pop-title { color: var(--text); }
+  #pop-body .looks button { border-color: var(--line); border-radius: 10px; background: linear-gradient(var(--neon), var(--neon)) 50% 28% / 1.6rem 1.6rem no-repeat, var(--field); }
+}
+
+/* Each piece shows the colour that it stands for, and "blue" the one of this window. */
+:root #pop-body .looks [data-look="blue"] { --neon: #4C8DFF; }
+
+@keyframes wave { from { scale: 1 .25; } to { scale: 1 .9; } }
+
+/* Beside the conversation there is room for all of it. */
 @media (min-width: 1080px) and (min-height: 560px) {
-  #strip > #view { display: grid; }
-  #view span { display: none; }
-
-  [data-view="calm"] {
-    --sheet: color-mix(in srgb, var(--neon) 5%, color-mix(in srgb, var(--bg) 78%, transparent));
-    --line: color-mix(in srgb, var(--neon) 16%, transparent);
-    --round: 1.2rem;
-    --muted: color-mix(in oklab, var(--neon) 22%, #A9B6C4);
-
-    #space { opacity: .16; }
-
-    /* What the full view has and this one hasn't */
-    :is(#month, #days, #second, #links, #title, .arcs, .compass, .fan, #clock, #drives, #bin, #uptime, #folders, #power, #search,
-      #notes, #news, #swap, .edges, #digital small) { display: none; }
-    #dock::after { display: none; }
-    #rail > :is(#brightness, [data-now="brightness"], svg) { display: none; }
-
-    /* The top: only the window's own buttons */
-    #strip { height: 3.6rem; justify-content: flex-end; padding-right: 1.2rem; }
-    #strip > #view { width: auto; margin-right: 1.4rem; padding: 0 1rem; display: flex; align-items: center; gap: .7rem; color: var(--muted); }
-    #view span { display: inline; font: 500 max(12px, 1.25rem)/1 var(--plain); letter-spacing: 0; }
-    #strip > #view:hover { color: var(--text); }
-
-    #hud {
-      grid-template: minmax(max-content, 34fr) minmax(0, 66fr) auto / 24rem minmax(0, 1fr) 24rem;
-      gap: 1.4rem 3.2rem;
-      padding: 0 2.4rem 1.2rem;
-    }
-    /* The ring has the upper third, and less as soon as there is something to read. Both share one place with the
-       conversation, so that the boxes at the sides stay where they are. */
-    #hud { --ring: 31vh; }
-    &:has(#log:not(:empty)) #hud { --ring: max(15vh, 9rem); }
-    #centre { grid-area: 1 / 2 / 3 / 3; align-self: start; height: var(--ring); margin-bottom: calc(-1 * var(--ring)); transition: height .5s cubic-bezier(.3, 0, .2, 1); }
-    #stage { --u: min(100cqh / 232, 100cqw / 232); left: 50%; top: 50%; }
-    /* Its height is what is left. A long conversation mustn't push the rows apart. */
-    #talk { grid-area: 1 / 2 / 3 / 3; margin-top: calc(var(--ring) + 1rem); height: 0; min-height: calc(100% - var(--ring) - 1rem); transition: margin-top .5s cubic-bezier(.3, 0, .2, 1), min-height .5s cubic-bezier(.3, 0, .2, 1); }
-    #left { grid-area: 1 / 1; }
-    #weather { grid-area: 2 / 1; align-self: start; }
-    #rail { grid-area: 2 / 1; align-self: end; }
-    #right { grid-area: 1 / 3; }
-    #project { grid-area: 2 / 3; align-self: start; max-height: 100%; }
-    #dock { grid-area: 3 / 1 / 4 / 4; }
-    #alerts { grid-area: 1 / 2; margin-top: 0; }
-    /* It gets a wider column, so that it covers neither Stop nor what is typed, and its length doesn't move the rows. */
-    #card { grid-area: 1 / 3 / 3 / 4; height: 0; min-height: 100%; }
-    &:has(#card:not([hidden])) #hud { grid-template-columns: 24rem minmax(0, 1fr) 36rem; }
-    #launcher { grid-area: 1 / 2 / 3 / 3; }
-
-    /* The day */
-    #left { display: flex; flex-direction: column; justify-content: flex-start; gap: 1.4rem; }
-    #when { height: auto; display: flex; flex-direction: column; align-items: flex-start; }
-    #digital { position: static; width: auto; padding: 0; background: none; border: 0; clip-path: none; text-align: left; display: flex; flex-direction: column-reverse; }
-    #digital b { font: 300 5.6rem/1 var(--plain); letter-spacing: -.02em; }
-    #digital span { font: 500 max(13px, 1.5rem)/1.5 var(--plain); color: var(--text); }
-    #date { order: 1; width: auto; aspect-ratio: auto; display: flex; gap: .5rem; background: none; border-radius: .4rem; }
-    #date > svg { display: none; }
-    #date :is(b, .faint) { font: 500 max(13px, 1.5rem)/1.5 var(--plain); letter-spacing: 0; text-shadow: none; color: var(--muted); }
-    #date:hover :is(b, .faint) { color: var(--neon); }
-
-    /* Plain lines instead of round gauges */
-    #energy { order: 2; width: 100%; padding: 0; aspect-ratio: auto; display: flex; align-items: baseline; gap: .8rem; align-self: stretch; background: none; border-radius: .4rem; }
-    #energy > svg { display: none; }
-    #energy :is(b, .faint) { font: 500 max(12px, 1.3rem)/1.5 var(--plain); letter-spacing: 0; }
-    #energy > .faint:first-of-type { display: block; font-size: 0; }
-    #energy .faint:first-of-type::before { content: "Battery"; font-size: max(12px, 1.3rem); }
-    #energy b, #energy.mains b { margin-left: auto; font-size: max(12px, 1.3rem); color: var(--text); }
-    #next-up { order: 1; padding: 0; border: 0; justify-content: space-between; font: 500 max(12px, 1.3rem)/1.5 var(--plain); }
-    #next-up .label { font: inherit; letter-spacing: 0; }
-
-    /* Boxes: one thin line, round corners, no glow */
-    :is(#weather, #system, #project, #rail) { padding: 1.4rem 1.6rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); }
-    :is(#system, #project) > .label { height: auto; padding: 0 0 .6rem; text-align: left; font: 600 max(12px, 1.25rem)/1.4 var(--plain); letter-spacing: 0; text-transform: none; color: var(--muted); }
-
-    #weather { grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; }
-    #weather p { order: 2; padding: 0; justify-items: start; text-align: left; font: 400 max(12px, 1.25rem)/1.4 var(--plain); color: var(--muted); }
-    #weather p::after { display: none; }
-    #city { font: 600 max(13px, 1.4rem)/1.4 var(--plain); letter-spacing: 0; }
-    #weather small { display: none; }
-    #sky { width: auto; aspect-ratio: auto; display: flex; align-items: center; gap: .8rem; background: none; border-radius: .4rem; }
-    #sky > svg:not(.sign) { display: none; }
-    #sky b, #sky.long b { font: 300 3.2rem/1 var(--plain); }
-
-    #rail { flex-direction: row; gap: 1rem; padding-block: .8rem; }
-    #rail > span { font: 500 max(12px, 1.25rem)/1 var(--plain); min-width: 2.4em; text-align: right; order: 2; color: var(--muted); }
-    #rail > #volume { order: 1; width: auto; height: max(24px, 2.4rem); min-height: 0; margin: 0; writing-mode: horizontal-tb; direction: ltr; }
-    #rail > #volume::-webkit-slider-runnable-track { width: auto; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--neon) var(--at, 0%), var(--rule) var(--at, 0%)); box-shadow: none; }
-    #rail > #volume::-webkit-slider-thumb { width: 1.4rem; height: 1.4rem; margin: calc(2px - .7rem) 0 0; border-radius: 50%; box-shadow: none; }
-    #rail > #colours { order: 3; }
-    #rail .icon svg { width: 2rem; height: 2rem; color: var(--muted); }
-    #rail .icon:hover svg { color: var(--neon); }
-
-    #system > :is(p, button) { height: max(26px, 2.9rem); padding: 0; font: 500 max(12px, 1.3rem)/1 var(--plain); }
-    #system b { font: 500 max(12px, 1.3rem)/1 var(--plain); }
-    #system > :is(p, button) > span { font-weight: 400; }
-    #system i { height: 3px; border-radius: 2px; }
-    #system > button:hover { background: none; }
-    #system > button:hover > span { color: var(--text); }
-    :is(#voice-name, #model-name) { font: 500 max(12px, 1.3rem)/1.4 var(--plain) !important; }
-
-    /* It comes when there is something to do. */
-    #project { grid-template: auto max-content auto minmax(0, 1fr) / minmax(0, 1fr); }
-    #project:has(#steps:empty):has(#agents.resting) { display: none; }
-    #job { font: 600 max(13px, 1.4rem)/1.4 var(--plain); }
-    #progress { height: .5rem; margin-bottom: 1rem; }
-    #progress i { border-radius: .25rem; box-shadow: none; }
-    #activity { font-size: max(12px, 1.25rem); }
-
-    /* The conversation, in the middle and no wider than one reads well */
-    #talk { justify-self: center; width: 100%; max-width: 88rem; }
-    #talk > header { position: relative; padding-bottom: 1rem; }
-    .state { flex-direction: column; align-items: center; gap: .3rem; text-align: center; padding: 0 9rem; }
-    #word { font: 600 max(14px, 1.7rem)/1.3 var(--plain); letter-spacing: .12em; }
-    #talk > header .icon { position: absolute; top: 0; right: 0; color: var(--muted); }
-    #talk > header #new { right: 3rem; }
-    #talk > header #talks { right: 6rem; }
-    #talk > header .icon:hover { color: var(--neon); }
-    #log { padding: .8rem 1.2rem; border: 0; background: none; font-size: max(14px, 1.5rem); line-height: 1.55; }
-    .turn .label { font: 600 max(12px, 1.2rem)/1.4 var(--plain); letter-spacing: 0; text-transform: none; }
-    .turn + .turn { margin-top: 2rem; }
-    #examples .label { font: 500 max(12px, 1.25rem)/1.6 var(--plain); letter-spacing: 0; text-transform: none; }
-    #examples { padding: 1rem 0 0; justify-self: center; font-size: max(13px, 1.4rem); gap: .5rem 2rem; }
-
-    #bar { padding: .7rem; margin-top: 1rem; gap: 0 .5rem; border: 1px solid var(--line); border-radius: 1.8rem; background: var(--sheet); }
-    #bar:focus-within { border-color: var(--mid); }
-    #bar button { border-radius: 1.2rem; }
-    #bar .switch { width: auto; padding: 0 1.1rem; flex-direction: row; gap: .6rem; border-color: transparent; background: none; font: 500 max(12px, 1.2rem)/1 var(--plain); letter-spacing: 0; color: var(--muted); }
-    #bar .switch:hover { background: var(--haze); color: var(--text); }
-    #bar #input { border-color: transparent; background: none; outline: none; }
-    #bar #stop { font: 600 max(12px, 1.25rem)/1 var(--plain); letter-spacing: 0; }
-    #bar #stop:disabled { display: none; }
-
-    /* The apps, small */
-    #favourites { justify-content: center; gap: .6rem; padding: 0; }
-    #favourites li { width: 8.4rem; }
-    #favourites .talk { display: none; }
-    #favourites button { height: 5.8rem; grid-template-rows: 3.6rem auto; border-radius: var(--round); font: 400 max(11px, 1.1rem)/1.3 var(--plain); }
-    #favourites button:hover { background: var(--glass); }
-    #favourites .orbit { display: none; }
-    #favourites .icon-of { width: 2.6rem; height: 2.6rem; }
-    #favourites button > svg:not(.orbit) { width: 2.3rem; height: 2.3rem; }
-
-    .notice { border-radius: .6rem; }
-    :is(#launcher, #pop, #card) { border-radius: var(--round); }
+  :root {
+    /* The model and what it has cost stand at the lower end of the column, out of the box of the PC. */
+    #system { position: static; }
+    #system > :is(p:has(#model-name), .cost) { position: absolute; bottom: 1.2rem; height: max(38px, 3.8rem); }
+    #system > p:has(#model-name) { left: 2rem; width: 24rem; padding: 0 8.5rem 0 1.4rem; border: 1px solid var(--line); border-radius: 99px; background: var(--sheet); }
+    #system > .cost { left: 17.5rem; width: 8.5rem; padding-right: 1.4rem; justify-content: flex-end; }
+    #system > :is(p:has(#model-name), .cost) > span { position: absolute; clip-path: inset(50%); }
+    #system > .cost b { color: var(--muted); }
+    #model-name { flex: 1; text-align: left; color: var(--text); }
+    #model-name::after { content: " \25BE"; color: var(--muted); }
   }
-
-  /* A long conversation gets the place of the reactor too. */
-  [data-view="calm"] body.large {
-    #talk { margin-top: 0; min-height: 100%; padding: 0; background: none; box-shadow: none; }
-    #centre { visibility: hidden; }
-    :is(#weather, #project) { visibility: visible; }
+  /* A long conversation gets the whole width. */
+  :root body.large {
+    #talk { grid-area: 1 / 1 / 6 / 4; max-width: 104rem; padding: 0; background: none; box-shadow: none; }
+    :is(#when, #weather, #next-up, #system, #energy, #aside) { visibility: hidden; }
   }
+}
 
-  [data-view="calm"]:has(#card:not([hidden])) :is(#right, #project) { visibility: hidden; }
+/* With little room: the conversation, and beside it the PC and what Jarvis does */
+@media (max-width: 1079px), (max-height: 559px) {
+  :root {
+    #hud { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 23rem; gap: 1rem 1.4rem; padding: .4rem 1.2rem 1.2rem; }
+    :is(#when, #weather, #next-up, #recent, #rail, #dock) { display: none; }
+    :is(#talk, #card, #launcher) { grid-area: 1 / 1 / 3 / 2; }
+    #alerts { grid-area: 1 / 1 / 3 / 2; }
+    :is(#system, #energy) { grid-area: 1 / 2; }
+    #aside { grid-area: 2 / 2; }
+    #system > p:has(#model-name) { order: 1; }
+    #system > .cost { order: 2; }
+    #energy { margin-bottom: calc(1.2rem + 3 * var(--row)); }
+    #project { max-height: 100%; }
+    /* The step that runs says the same. */
+    #job { display: none !important; }
+    &:has(#card:not([hidden])) #hud { grid-template-columns: minmax(0, 1fr) 23rem; }
+    #bar .switch { width: max(34px, 3.6rem); padding: 0; justify-content: center; }
+    #bar .switch span { position: absolute; clip-path: inset(50%); }
+    body.large #talk { grid-area: 1 / 1 / 3 / 3; padding: 0; background: none; box-shadow: none; }
+    body.large :is(#system, #energy, #aside) { visibility: hidden; }
+  }
+}
+
+/* A panel beside an app, narrower than the window can be otherwise: one below the other the PC and the model, the conversation,
+   and what Jarvis does. */
+@media (max-width: 760px) {
+  :root {
+    font-size: 10px;
+    #strip { padding: 0 .6rem 0 1.6rem; }
+    #brand { gap: .8rem; white-space: nowrap; }
+    #brief { overflow: hidden; text-overflow: ellipsis; }
+    #hud, &:has(#card:not([hidden])) #hud { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1rem; padding: .4rem 1.2rem 1.2rem; }
+    #system { grid-area: 1 / 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; padding: .5rem 1.4rem; }
+    :is(#system h2, #energy, #system > p:has(#voice-name)) { display: none; }
+    #talk { grid-area: 2 / 1; }
+    #alerts { grid-area: 2 / 1; }
+    #aside { grid-area: 3 / 1; }
+    #project { min-height: 0; max-height: 24vh; }
+    :is(#card, #launcher) { grid-area: 1 / 1 / 4 / 2; }
+
+    #examples { grid-template-columns: minmax(0, 1fr); }
+    #examples p { grid-column: 1; }
+    .turn.you > :is(.said, .files) { max-width: 90%; }
+    /* What is typed has a line of its own, and the buttons stand below it. */
+    #bar #input { grid-area: 3 / 1 / 4 / 8; }
+    #bar > :not(.box) { grid-row: 4; }
+    #bar > #send { grid-column: 6; }
+    #bar > #stop { grid-column: 7; }
+
+    #launcher .head { flex-wrap: wrap; }
+    #launcher-tabs { flex: 1; }
+    #launcher .head label { order: 1; flex: 1 0 100%; }
+    .panel { padding: 12px; }
+    .panel > div { padding: 18px; }
+    body.large #talk { grid-area: 1 / 1 / 4 / 2; }
+  }
+}
+
+@media (max-width: 760px) and (max-height: 620px) {
+  :root #aside { display: none; }
 }

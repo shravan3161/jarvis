@@ -309,6 +309,9 @@ class App:
         )
         self.bus.subscribe(self._watch)
         self.bus.subscribe(self._archive.listen)
+        if self._window:
+            # After the archive, so that what it writes down is there by then.
+            self.bus.subscribe(self._talks_panel.listen)
 
     def _make_voice(self) -> None:
         if not self._window:
@@ -398,6 +401,8 @@ class App:
         own = (self._errands, self._reading, self._brain, self._reminders, self._status, self._speaker, self._voice)
         for part in (*own, self._desk):
             part.start()
+        if self._window:
+            self._talks_panel.show_recent()
         # In a trial nobody is there to be greeted.
         if self._window and not self._env.is_trial:
             self._herald.start()

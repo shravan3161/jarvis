@@ -18,6 +18,7 @@ from jarvis import log
 from jarvis.desk.rounds import Round
 from jarvis.browser.window import BrowserWindow
 from jarvis.ui.bridge import PageApi, PageSender, build_page, make_post
+from jarvis.ui.split import dock, put_beside
 from jarvis.ui.strip import Strip
 
 if TYPE_CHECKING:
@@ -36,7 +37,7 @@ APP_ID = "Jarvis.Desktop"
 WIDTH, HEIGHT = 1120, 740
 SMALLEST = (780, 560)
 SCREEN_EDGE = 12
-BACKGROUND = "#02040A"
+BACKGROUND = "#0E1014"
 # What is left of the browser's menu for the right mouse button. Reload, for one, would lose the conversation.
 EDITING = ("undo", "redo", "cut", "copy", "paste", "selectAll")
 
@@ -126,12 +127,15 @@ class _Window:
         self._failure: Exception | None = None
         self._deaths: deque[float] = deque(maxlen=MOST_DEATHS)
         self._is_behind = False
+        # How the window was before it became a panel beside an app: its border, its state, its smallest size and its place
+        self._before_dock: tuple[Any, str, Any, Any] | None = None
+        self._dock_lock = threading.Lock()
         self._behind_round = Round("behind", BEHIND_EVERY, self._notice_others, lambda: self._sender.is_ready)
         self._sender = PageSender(lambda script: self._window.run_js(script))
         width, height = _fitting_size()
         self._window = webview.create_window(
             TITLE,
-            html=build_page(app.desk.look, app.desk.is_calm),
+            html=build_page(app.desk.look, app.desk.look_stays),
             js_api=PageApi(make_post(app, self._sender)),
             width=width,
             height=height,
@@ -142,6 +146,8 @@ class _Window:
         )
         app.desk.turn_full_screen = self._turn_full_screen
         app.desk.minimise_window = self._minimise
+        if not env.hidden:
+            app.desk.share_screen = self._share_screen
         app.desk.close_window = self._window.destroy
         self._own_browsers = app.use_browser(self._make_own_browser)
         self._window.events.before_show += self._prepare
@@ -205,9 +211,31 @@ class _Window:
         from System import Action
 
         form = self._window.native
+        if self._before_dock:
+            form.Invoke(Action(self._undock))
+            if on is None:
+                # As large as it was before is what the owner means.
+                return _is_full_screen(form)
         if on != _is_full_screen(form):
             form.Invoke(Action(self._change_full_screen))
         return _is_full_screen(form)
+
+    def _share_screen(self, window: int) -> bool:
+        """Puts the window of an app at the left and Jarvis beside it. False: that window can't be moved, and Jarvis stays."""
+        from System import Action
+
+        with self._dock_lock:
+            try:
+                area = put_beside(window, self._hwnd)
+                if area is None or self._is_closing:
+                    return False
+                self._window.native.Invoke(Action(self._make_dockable))
+                dock(self._hwnd, area)
+            except OSError:
+                log.error("split")
+                return False
+        self._sender.push({"type": "split", "on": True})
+        return True
 
     def _minimise(self) -> None:
         from System import Action
@@ -238,6 +266,30 @@ class _Window:
         form.WindowState = states.Normal
         form.FormBorderStyle = border
         form.WindowState = states.Maximized
+
+    def _make_dockable(self) -> None:
+        """Without its border, and free to be narrower than usual."""
+        form: Any = self._window.native
+        if not self._before_dock:
+            state = str(form.WindowState)
+            bounds = form.Bounds if state == "Normal" else form.RestoreBounds
+            self._before_dock = form.FormBorderStyle, state, form.MinimumSize, bounds
+        form.MinimumSize = type(form.MinimumSize)(0, 0)
+        _set_state(form, "Normal")
+        form.FormBorderStyle = getattr(type(form.FormBorderStyle), "None")
+
+    def _undock(self) -> None:
+        if not self._before_dock:
+            return
+        form: Any = self._window.native
+        (border, state, smallest, bounds), self._before_dock = self._before_dock, None
+        _set_state(form, "Normal")
+        form.FormBorderStyle = border
+        form.Bounds = bounds
+        form.MinimumSize = smallest
+        if state != "Normal":
+            _set_state(form, "Maximized")
+        self._sender.push({"type": "split", "on": False})
 
     def _prepare(self) -> None:
         form: Any = self._window.native
@@ -307,7 +359,7 @@ class _Window:
             return
         self._sender.page_gone()
         self._has_page = False
-        self._window.load_html(build_page(self._app.desk.look, self._app.desk.is_calm))
+        self._window.load_html(build_page(self._app.desk.look, self._app.desk.look_stays))
         threading.Thread(target=self._wait_for_new_page, name="new-page", daemon=True).start()
 
     def _close_because(self, failure: Exception) -> None:
@@ -452,7 +504,7 @@ def paint_title_bar(hwnd: int) -> None:
     ]
     for attribute, value in (
         (DARK_TITLE_BAR, 1),
-        (CAPTION_COLOUR, 0x0A0402),
+        (CAPTION_COLOUR, 0x14100E),
         (CAPTION_TEXT_COLOUR, 0xE0D3C6),
     ):
         setting = ctypes.c_int(value)

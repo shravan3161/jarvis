@@ -155,14 +155,15 @@ def test_a_file_from_before_the_colours(tmp_path: Path, other: dict[str, Any], f
     assert file.exists() and not list(tmp_path.glob("*damaged*"))
 
 
-@pytest.mark.parametrize("other, calm", [({}, True), ({"calm": False}, False), ({"calm": True}, True), ({"calm": 0}, True)])
-def test_the_view_in_the_file(tmp_path: Path, other: dict[str, Any], calm: bool) -> None:
+@pytest.mark.parametrize("calm", [True, False])
+def test_a_file_from_when_there_were_two_views(tmp_path: Path, calm: bool) -> None:
+    """There is one window now. What the file says about the other is passed over, and goes with the next change."""
     file = tmp_path / "desk.json"
-    file.write_text(json.dumps(OLD | other), encoding="utf-8")
+    file.write_text(json.dumps(OLD | {"calm": calm}), encoding="utf-8")
     kept = choices.ChoiceFile(file)
-    assert kept.now.calm is calm
-    kept.change(calm=not calm)
-    assert choices.ChoiceFile(file).now.calm is not calm
+    assert kept.now.city.name == "Pune" and not hasattr(kept.now, "calm")
+    kept.change(look_stays=True)
+    assert "calm" not in json.loads(file.read_text(encoding="utf-8"))
 
 
 def test_a_page_that_is_loaded_anew_has_the_colours_of_the_last_one(paged: Any) -> None:
@@ -811,7 +812,7 @@ def b(tmp_path: Path, sample: Make) -> Any:                                     
     bench.power.cancel()
 
 
-CHANGING, STAYING = "The window is {} now. The colours change by themselves.", "The window is {} now and stays like that."
+CHANGING, STAYING = "The window is {} now until Jarvis starts again.", "The window is {} now and stays like that."
 
 
 def test_the_colours_by_voice(b: Any) -> None:
@@ -926,7 +927,7 @@ def test_by_voice_without_a_window(tmp_path: Path, name: str, args: dict[str, An
 
 @pytest.mark.parametrize("name, args, label, detail", [
     ("colours", {"colour": "orange"}, "Colours", "orange"), ("colours", {"then": "stay"}, "Colours", "stay"), ("colours", {"colour": "same"}, "Colours", ""),
-    ("colours", {"colour": "next", "then": "change"}, "Colours", "next, change by themselves"), ("notepad", {"action": "add", "text": "Milk\nBread"}, "Notepad", "Milk Bread"),
+    ("colours", {"colour": "next", "then": "change"}, "Colours", "next, until the next start"), ("notepad", {"action": "add", "text": "Milk\nBread"}, "Notepad", "Milk Bread"),
     ("notepad", {"action": "get"}, "Notepad", ""), ("notepad", {"action": "change", "old": "Milk"}, "Notepad", "changing it"), ("notepad", {"action": "clear"}, "Notepad", "emptying it")])
 def test_what_the_activity_list_says(b: Any, name: str, args: dict[str, Any], label: str, detail: str) -> None:
     assert b.toolbox.label(name, args) == (label, detail)

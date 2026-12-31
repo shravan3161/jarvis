@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from jarvis.events import Event
 
 MOST_SHOWN = 100
+MOST_RECENT = 8
 LONGEST_WORDS = 200
 NONE_YET = "There is no earlier conversation yet."
 NOT_FOUND = "No conversation has these words in it."
@@ -42,6 +43,7 @@ class TalksPanel:
         self._lock = threading.Lock()
         self._is_open = False
         self._words = ""
+        self._recent: Event | None = None
 
     def open(self) -> None:
         self._is_open, self._words = True, ""
@@ -63,6 +65,7 @@ class TalksPanel:
                 message = DELETED if self._archive.delete(talk_id, self._recycle) else ""
             except PcProblem as problem:
                 message = str(problem)
+            self._show_recent()
             self._show(message)
 
         self._later(do)
@@ -70,6 +73,25 @@ class TalksPanel:
     def keep(self, on: bool) -> None:
         self._archive.is_on = on
         self._later(self._show)
+
+    def listen(self, event: Event) -> None:
+        """The newest conversations stand beside the running one, so they are looked up when one begins, goes on or ends."""
+        if event["type"] in ("reply_close", "cleared", "recalled"):
+            self.show_recent()
+
+    def show_recent(self) -> None:
+        self._later(self._show_recent)
+
+    def _show_recent(self) -> None:
+        now, current = self._now(), self._archive.current
+        items = [
+            {"id": talk.id, "title": talk.title, "when": when_text(talk.changed, now), "is_current": talk.id == current}
+            for talk in self._archive.find("", MOST_RECENT)[0]
+        ]
+        event: Event = {"type": "recent_talks", "items": items}
+        if event != self._recent:
+            self._recent = event
+            self._emit(event)
 
     def _show(self, message: str = "") -> None:
         if not self._is_open:

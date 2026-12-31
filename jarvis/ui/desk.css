@@ -1,18 +1,9 @@
-/* What stands around the conversation: the reactor with its fans, the gauges of the PC, the notepad, the news, the dock. */
+/* What stands around the conversation: the gauges of the PC, the notepad, the news, the dock. calm.css gives all of it its look. */
 
-/* Behind everything lies the space that space.js draws. Where that can't be, a light and a fine grid have to do. */
 html { background: var(--bg); }
-html.plain {
-  background:
-    radial-gradient(circle at 50% 37%, color-mix(in oklab, var(--neon) 17%, var(--bg)), transparent 46rem),
-    repeating-linear-gradient(0deg, var(--glass) 0 1px, transparent 1px 1.6rem),
-    repeating-linear-gradient(90deg, var(--glass) 0 1px, transparent 1px 1.6rem),
-    var(--bg);
-}
 body { background: none; }
-#space { position: fixed; inset: 0; width: 100vw; height: 100vh; }
 
-/* Another look: its colours run outwards from the reactor. The page has them at once, and a picture of the old ones lies over
+/* Another look: its colours run outwards from the waveform. The page has them at once, and a picture of the old ones lies over
    it with a hole that grows. What is in a picture hears no clicks, so the new page isn't in one. */
 @property --hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
 :root { view-transition-name: none; }
@@ -85,7 +76,7 @@ body { background: none; }
 /* The places. In a narrow window it is another plan, see the end. */
 
 #hud {
-  /* What stands below the reactor: the conversation, and what is beside it */
+  /* What stands below: the conversation, and what is beside it */
   --low: clamp(16.4rem, 26vh, 23rem);
   position: relative;
   z-index: 1;
@@ -96,10 +87,11 @@ body { background: none; }
   grid-template: minmax(0, 1fr) var(--low) 8.2rem / 3rem 15.2rem 17.2rem minmax(0, 1fr) 21rem 21rem;
   gap: .8rem 1.2rem;
 }
+/* What holds the right column together, see calm.css */
+#aside { display: contents; }
 #rail { grid-area: 1 / 1 / 3 / 2; }
 #left { grid-area: 1 / 2 / 3 / 3; }
 #second { grid-area: 1 / 3 / 3 / 4; }
-#centre { grid-area: 1 / 3 / 2 / 6; }
 #talk { grid-area: 2 / 4; }
 #project { grid-area: 2 / 5; }
 #weather { grid-area: 1 / 5; align-self: start; }
@@ -110,24 +102,13 @@ body { background: none; }
 #card { grid-area: 1 / 5 / 3 / 7; z-index: 4; }
 #launcher { grid-area: 1 / 4 / 3 / 6; z-index: 3; }
 #left, #second, #right, #rail { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-/* The reactor lies below them, and lets the mouse through where nothing is drawn. */
 :is(#second, #links, #weather, #talk, #project) { z-index: 1; }
 :is(#second, #links, #weather) { pointer-events: none; }
 :is(#second, #links, #weather) > * { pointer-events: auto; }
 
 /* What has no value yet stands back. */
 .waits { opacity: .5; }
-:is(.dial, #drives, #bin, #weather, #rail, #traffic, #player, #headlines, #frame, #notes, .fan) { transition: opacity .6s; }
-
-/* The bright lines around a box, see frames.js */
-[data-frame] { position: relative; }
-.edges { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; stroke-linecap: butt; stroke-linejoin: miter; }
-.edges .plate { fill: color-mix(in srgb, var(--field) 72%, transparent); stroke: var(--dim); stroke-width: 1; }
-.edges .frame { stroke: var(--neon); stroke-width: 2.4; filter: drop-shadow(0 0 5px var(--glow)); }
-.edges .thick { stroke: var(--neon); stroke-width: 2.6; filter: drop-shadow(0 0 5px var(--glow)); }
-.edges .fine { stroke: var(--mid); stroke-width: 1; }
-.edges .dots { stroke: var(--spark); stroke-width: 2; }
-.edges .ring { stroke: var(--neon); stroke-width: 6; stroke-linecap: round; }
+:is(.dial, #drives, #bin, #weather, #rail, #traffic, #player, #headlines, #frame, #notes) { transition: opacity .6s; }
 
 /* Round gauges */
 
@@ -235,10 +216,9 @@ body { background: none; }
 #search .label { display: block; padding: .1rem 0 .4rem; font-size: max(10px, 1.1rem); line-height: 1.2; color: var(--text); text-align: center; }
 #search input { width: 100%; height: max(22px, 2.4rem); padding: 0 .5rem; border: 0; background: none; font: 500 max(12px, 1.3rem)/1 var(--plain); }
 
-/* Beside the reactor: a picture, music, the way to every app, the network */
+/* A picture, music, the way to every app, the network */
 
 #second { gap: .8rem; }
-/* It ends before the words of the fan beside it, however high the reactor stands. */
 #frame { margin-right: 1.4rem; padding: 0 0 0 .8rem; }
 #frame .label { height: 1.7rem; display: flex; justify-content: space-between; gap: 1rem; font-size: max(10px, 1.1rem); line-height: 1.5; letter-spacing: .02em; text-transform: none; white-space: nowrap; }
 #frame .label span:first-child { overflow: hidden; text-overflow: ellipsis; }
@@ -251,7 +231,6 @@ body { background: none; }
 #picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #picture:hover { border-color: var(--text); }
 
-/* Its right end leaves the fan of the reactor free. */
 #player { width: 12.6rem; margin-top: .8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
 #player p { display: grid; font: 700 max(11px, 1.25rem)/1.3 var(--panel); white-space: nowrap; }
 #player p > * { overflow: hidden; text-overflow: ellipsis; }
@@ -281,123 +260,7 @@ body { background: none; }
 .graph .label { font-size: max(11px, 1.15rem); line-height: 1.1; letter-spacing: .02em; text-transform: none; color: var(--text); }
 .graph i { font-style: normal; font-weight: 500; color: var(--muted); }
 
-/* The reactor. Its unit is as large as the place allows. */
-
-#centre { position: relative; container-type: size; perspective: 90rem; perspective-origin: 52% 50%; }
-#stage { --u: min(100cqh / 452, 100cqw / 850); position: absolute; left: 50.9%; top: 51.5%; width: 0; height: 0; transform-style: preserve-3d; }
-.layer {
-  position: absolute;
-  left: calc(50% - var(--u) * var(--reach));
-  top: calc(50% - var(--u) * var(--reach));
-  width: calc(var(--u) * 2 * var(--reach));
-  height: calc(var(--u) * 2 * var(--reach));
-  translate: 0 0 var(--depth, 0);
-  pointer-events: none;
-}
-.layer, .fan { stroke-linecap: butt; stroke-linejoin: miter; }
-.arcs { --depth: -3rem; }
-.compass { --depth: 2.5rem; }
-.outer { --depth: 1rem; }
-.band { --depth: 3rem; }
-.sweep { --depth: 4.4rem; }
-.still { --depth: 5rem; }
-#level { --depth: 2rem; }
-.chase { --depth: 2.4rem; }
-.inner { --depth: 5.6rem; }
-.disc { --depth: 7.5rem; }
-
-#stage .bright { stroke: var(--signal); }
-#stage .mid { stroke: var(--quiet); }
-#stage .low { stroke: var(--dim); }
-#stage .deep { stroke: var(--rule); }
-#stage .spark { stroke: var(--spark); }
-#stage .cut { stroke: var(--bg); }
-#stage .dot { stroke: none; fill: var(--signal); }
-#stage .piece { stroke: var(--rule); }
-#stage .piece.bright { stroke: var(--signal); }
-.solid-spark { stroke: none; fill: var(--spark); }
-.unseen { stroke: none; }
-.word { stroke: none; fill: var(--text); font-family: var(--panel); font-weight: 700; letter-spacing: .04em; }
-.word .number, .number { stroke: none; fill: var(--neon); font-family: var(--digits); font-weight: 600; letter-spacing: 0; }
-.title { fill: var(--neon); letter-spacing: .08em; }
-
-.ear { opacity: 0; stroke: var(--red); transition: opacity .3s; }
-body[data-ear="on"] .ear { opacity: 1; }
-/* Each of these is drawn once and then only moved (core.js), which costs a hundredth of drawing it anew. */
-#stage, .layer, .fan, #clock { will-change: transform; }
-:is(.outer, .band, .sweep, .inner, .chase) { will-change: rotate; }
-.disc { will-change: scale; }
-:is(#rail, #left, #second, #links, #weather, #right, #project, #dock, #title) { will-change: translate; }
-#flare { will-change: translate, opacity; }
-.chase { visibility: hidden; }
-body[data-state="thinking"] .chase { visibility: visible; }
-.card-of { transition: rotate 2s; }
-
-.halo { opacity: .8; }
-.hub { fill: #02060C; stroke: var(--text); stroke-width: 1; }
-.spoke { stroke: var(--text); }
-.state-word { fill: var(--signal); letter-spacing: .12em; }
-body[data-state="starting"] .state-word { fill: var(--text); }
-/* The word stands large beside or below the ring, and once is enough. */
-#ring .state-word { visibility: hidden; }
-.disc { transition: opacity .3s; }
-body:is([data-state="starting"], [data-state="no_key"]) .disc { opacity: .7; }
-
-#ring { position: absolute; left: calc(var(--u) * -104); top: calc(var(--u) * -104); width: calc(var(--u) * 208); height: calc(var(--u) * 208); padding: 0; border: 0; border-radius: 50%; background: none; transform-style: preserve-3d; }
-#ring:disabled { cursor: default; }
-#ring:hover:not(:disabled) .halo { opacity: 1; }
-#ring:hover:not(:disabled) .core-ball { filter: brightness(1.25); }
-/* While the PC is about to go down, the seconds stand in the middle. */
-#last-seconds { position: absolute; inset: 0; display: grid; place-content: center; font: 700 calc(var(--u) * 40)/1 var(--digits); color: #FFFFFF; -webkit-text-stroke: calc(var(--u) * 6) #02060C; paint-order: stroke fill; translate: 0 0 8rem; font-variant-numeric: tabular-nums; pointer-events: none; }
-
-.fan {
-  position: absolute;
-  left: calc(var(--u) * var(--left));
-  top: calc(var(--u) * var(--top));
-  width: calc(var(--u) * var(--width));
-  height: calc(var(--u) * var(--height));
-  padding: 0;
-  border: 0;
-  background: none;
-  pointer-events: none;
-  transform-origin: calc(var(--u) * -1 * var(--left)) calc(var(--u) * -1 * var(--top));
-  translate: 0 0 2rem;
-  transition: scale .3s cubic-bezier(.2, .8, .3, 1.2), opacity .6s;
-}
-.fan:hover, .fan:active { background: none; }
-.fan > svg { width: 100%; height: 100%; overflow: visible; }
-.fan .plate { fill: color-mix(in srgb, var(--field) 78%, transparent); stroke: none; pointer-events: fill; }
-.fan .edge { stroke: var(--neon); filter: drop-shadow(0 0 3px var(--glow)); }
-:is(#fan-disks, #fan-usb) .edge { stroke: color-mix(in oklab, var(--spark) 72%, var(--bg)); }
-.fan:hover { scale: 1.045; }
-.fan:hover .plate { fill: color-mix(in srgb, var(--raised) 88%, transparent); }
-.fan .box { fill: var(--deep); stroke: var(--mid); stroke-width: .8; }
-.fan .box-full { fill: color-mix(in srgb, var(--neon) 62%, transparent); stroke: none; }
-.fan .box ~ .number { fill: #FFFFFF; }
-#figure { position: absolute; left: calc(var(--u) * 62); top: calc(var(--u) * 34); width: calc(var(--u) * 126); height: calc(var(--u) * 176); pointer-events: none; }
-
-#clock { position: absolute; left: calc(var(--u) * -104); top: calc(var(--u) * -136); width: calc(var(--u) * 78); height: calc(var(--u) * 26); padding: 0; display: grid; place-content: center; border: 0; background: none; rotate: -29deg; translate: 0 0 3rem; }
-#clock b { font: 700 calc(var(--u) * 19)/1 var(--digits); text-shadow: 0 0 1rem var(--neon); font-variant-numeric: tabular-nums; }
-#clock span { font: 700 max(10px, calc(var(--u) * 9))/1 var(--panel); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-#clock:hover b { color: var(--neon); }
-
-#title { position: absolute; z-index: 1; left: 24%; right: 22%; top: 1rem; height: 4.8rem; display: grid; place-content: center; }
-#title::before { content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--mid) 14%, #FFFFFF 50%, var(--mid) 86%, transparent); opacity: .7; }
-/* The voice runs outwards along the line, on both sides of the name. */
-#trace { position: absolute; inset: 0; width: 100%; height: 100%; }
-#logo {
-  position: relative;
-  font: 900 3.4rem/1 var(--digits);
-  letter-spacing: .06em;
-  scale: 1 1.32;
-  color: transparent;
-  background: linear-gradient(var(--text), var(--neon) 34%, var(--mid) 62%, var(--neon)) text;
-  filter: drop-shadow(0 0 .9rem var(--glow));
-}
-/* A light that runs along the line every now and then */
-#flare { position: absolute; z-index: 1; top: calc(50% - 1.6rem); left: 0; width: 9rem; height: 3.2rem; background: radial-gradient(closest-side, #FFFFFF, color-mix(in srgb, var(--neon) 60%, transparent) 26%, transparent); opacity: 0; }
-
-/* Right of the reactor: the weather above, the links below */
+/* The weather above, the links below */
 
 #weather { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; gap: .8rem; }
 #weather p { padding-top: 1.2rem; display: grid; align-content: start; justify-items: end; text-align: right; font: 500 max(11px, 1.2rem)/1.3 var(--panel); }
@@ -519,13 +382,13 @@ button:hover > .icon-of img { filter: none; }
 /* What opens over it */
 
 #launcher, #pop { border: 1px solid var(--mid); border-top: 3px solid var(--neon); background: color-mix(in oklab, var(--neon) 5%, var(--bg)); box-shadow: 0 0 3rem var(--haze); }
-#launcher { min-width: 0; min-height: 0; padding: 1.2rem 1.4rem; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .9rem; }
+#launcher { min-width: 0; min-height: 0; padding: 1.2rem 1.4rem; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .9rem; }
 #launcher .head { gap: 1rem; }
 #launcher-tabs { display: flex; gap: 1.4rem; }
 #launcher-tabs button { height: 2.8rem; padding: 0; border: 0; background: none; color: var(--muted); }
 #launcher-tabs [aria-selected="true"] { color: var(--neon); border-bottom: 2px solid var(--neon); }
-#launcher label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; }
-#launcher label svg { flex: none; width: 1.8rem; height: 1.8rem; color: var(--muted); }
+#launcher .head label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; }
+#launcher .head label svg { flex: none; width: 1.8rem; height: 1.8rem; color: var(--muted); }
 #launcher-search { width: 100%; }
 #launcher-list { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); align-content: start; gap: .3rem 1rem; }
 #launcher-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -580,28 +443,14 @@ button:hover > .icon-of img { filter: none; }
 #pop-body .topics button { width: 100%; }
 #pop-body .topics [aria-pressed="true"] { border-color: var(--neon); color: var(--neon); }
 
-/* Reminders and what has gone wrong lie over the reactor, so that they are seen. */
+/* Reminders and what has gone wrong lie over the conversation, so that they are seen. */
 #alerts { display: grid; gap: .5rem; margin-top: 6.6rem; pointer-events: none; }
 #alerts > * { pointer-events: auto; }
 
-/* A large conversation lies over the reactor, for long answers. */
+/* A large conversation, for long answers */
 body.large #talk { grid-area: 1 / 3 / 3 / 6; z-index: 2; padding: 0 1.6rem; background: color-mix(in srgb, var(--bg) 82%, transparent); box-shadow: 0 0 3rem 2rem color-mix(in srgb, var(--bg) 82%, transparent); }
-body.large :is(#second, #links, #weather, #project, #title) { visibility: hidden; }
+body.large :is(#second, #links, #weather, #project) { visibility: hidden; }
 #large[aria-pressed="true"] { color: var(--neon); }
-
-/* When Jarvis opens, everything comes out of the reactor. */
-@keyframes unfold { from { scale: 0; opacity: 0; rotate: -50deg; } }
-@keyframes light-up { from { opacity: 0; } 30% { opacity: .7; } 45% { opacity: .15; } }
-@keyframes grow { from { scale: .2; opacity: 0; } }
-.fan { animation: unfold 1s cubic-bezier(.2, .8, .3, 1) .5s backwards; }
-#fan-disks { animation-delay: .75s; }
-#fan-usb { animation-delay: .95s; }
-#ring { animation: grow .8s cubic-bezier(.2, .8, .3, 1) backwards; }
-:is(.arcs, .compass, #clock) { animation: light-up .8s ease-out .9s backwards; }
-:is(#rail, #left, #title) { animation: light-up .8s ease-out .3s backwards; }
-:is(#second, #talk) { animation: light-up .8s ease-out .6s backwards; }
-:is(#right, #weather, #links, #project) { animation: light-up .8s ease-out .9s backwards; }
-#dock { animation: light-up .8s ease-out 1.2s backwards; }
 
 /* From here on there are three plans: the usual one, the one for a wide and low window, and the one for little room, which has
    the same limits in page.js. */
@@ -637,7 +486,7 @@ body.large :is(#second, #links, #weather, #project, #title) { visibility: hidden
   .graph i { display: none; }
 }
 
-/* A narrow or very low window has the conversation, the reactor without its fans, and what the PC is doing. */
+/* A narrow or very low window has the conversation and what the PC is doing. */
 @media (max-width: 1079px), (max-height: 559px) {
   html { font-size: clamp(8.6px, min(100vw / 88, 100vh / 60), 11px); }
   #month { width: 13.8rem; }
@@ -645,19 +494,16 @@ body.large :is(#second, #links, #weather, #project, #title) { visibility: hidden
   #days { font: 700 max(11px, 1.25rem)/1 var(--panel); }
   #hud { grid-template: 19rem auto auto minmax(0, 1fr) / minmax(0, 1fr) 24rem; gap: 1rem 1.4rem; padding-bottom: 1rem; }
   :is(#second, #right) { display: contents; }
-  :is(#left, #rail, #links, #weather, #dock, #frame, #menu, #net, #traffic, #notes, #news, .fan, #clock, #title, .arcs, .compass) { display: none; }
+  :is(#left, #rail, #links, #weather, #dock, #frame, #menu, #net, #traffic, #notes, #news) { display: none; }
   :is(#talk, #card, #launcher) { grid-area: 1 / 1 / 5 / 2; }
   #alerts { grid-area: 1 / 1; margin-top: 4rem; }
   /* They begin a little below the line above it. */
   :is(#log, #examples) { margin-top: calc(var(--alerts, 0px) + min(.8rem, var(--alerts, 0px))); }
-  /* A turning square is wider than one that stands straight, and mustn't make the page wider than the window. */
-  #centre { grid-area: 1 / 2; overflow: clip; overflow-clip-margin: 1rem; }
-  #stage { --u: min(100cqh / 258, 100cqw / 258); left: 50%; top: 50%; }
   #system { grid-area: 2 / 2; }
   #player { grid-area: 3 / 2; width: auto; margin: 0; }
   #player .keys { flex-wrap: nowrap; }
   #player .keys span { order: 0; flex: none; margin-left: auto; }
   #project { grid-area: 4 / 2; }
   body.large #talk { grid-area: 1 / 1 / 5 / 3; }
-  body.large :is(#centre, #system, #player) { visibility: hidden; }
+  body.large :is(#system, #player) { visibility: hidden; }
 }

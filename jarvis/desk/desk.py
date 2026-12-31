@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from jarvis import lines, log
-from jarvis.cancel import CancelToken
+from jarvis.cancel import Cancelled, CancelToken
 from jarvis.desk import news, programs, weather
 from jarvis.desk.choices import LONGEST_LINK_NAME, MOST_FAVOURITES, MOST_LINKS, ChoiceFile, Link
 from jarvis.desk.gauges import Gauges, disks
@@ -34,10 +34,11 @@ from jarvis.safety.approvals import ANSWER_FIRST, make_card
 from jarvis.safety.levels import Level
 from jarvis.safety.urls import judge_url
 from jarvis.store import SaveError
+from jarvis.tools.beside import AGAIN_SECONDS, OPENING_SECONDS, wait_beside, windows_of_app
 
 if TYPE_CHECKING:
     from jarvis.events import Event
-    from jarvis.pc.base import AppEntry, Pc
+    from jarvis.pc.base import AppEntry, Pc, WindowInfo
     from jarvis.paths import Paths
     from jarvis.power import PowerCountdown
     from jarvis.plans import PlannedJob, Plans
@@ -156,6 +157,8 @@ class Desk:
         self.turn_full_screen: Callable[[bool | None], bool] = lambda on: False
         self.minimise_window: Callable[[], None] = lambda: None
         self.close_window: Callable[[], None] = lambda: None
+        # Puts the window with this handle beside Jarvis, and says whether that has worked.
+        self.share_screen: Callable[[int], bool] | None = None
         self._paths = paths
         self._pc = pc
         self._apps = apps
@@ -167,6 +170,7 @@ class Desk:
         self._choices = ChoiceFile(paths.data / "desk.json")
         kept = self._choices.now
         self._look = kept.look if kept.look and kept.look_stays else next_look(kept.look)
+        self._is_look_asked_for = False
         self._notes = Notepad(paths.data / "notes.txt", self._hint)
         # Whoever types quickly sends more texts than there is time to save. Only the newest counts.
         self._typed: deque[str] = deque(maxlen=1)
@@ -230,8 +234,13 @@ class Desk:
         return self._choices.now.full_screen
 
     @property
-    def is_calm(self) -> bool:
-        return self._choices.now.calm
+    def split_screen(self) -> Callable[[int], bool] | None:
+        """share_screen, if there is a window and the owner wants it. A trial moves nothing."""
+        return self.share_screen if self._choices.now.split_screen and not self._is_trial else None
+
+    @property
+    def look_stays(self) -> bool:
+        return self._choices.now.look_stays
 
     @property
     def look(self) -> str:
@@ -340,8 +349,8 @@ class Desk:
                 return self.close_window
             case ("look", str(name)) if name in LOOKS:
                 return lambda: self._keep_look(name)
-            case ("calm", bool(on)):
-                return lambda: self._choose_view(on)
+            case ("split_screen", bool(on)):
+                return lambda: self._let_split(on)
             case ("look_stays", bool(on)):
                 return lambda: self._let_look_stay(on)
             case ("picture", "next" | "previous" as way):
@@ -508,7 +517,8 @@ class Desk:
                     "has_apps": self._is_loaded.is_set(),
                     "look": self._look,
                     "look_stays": now.look_stays,
-                    "calm": now.calm,
+                    "split_screen": now.split_screen,
+                    "look_asked": self._is_look_asked_for,
                 }
             )
 
@@ -607,6 +617,7 @@ class Desk:
         changes: dict[str, Any] = {} if stays is None else {"look_stays": stays}
         if name:
             with self._choices_lock:
+                self._is_look_asked_for = True
                 self._look = changes["look"] = next_look(self._look) if name == "next" else name
         if changes:
             try:
@@ -663,8 +674,8 @@ class Desk:
             with suppress(SaveError):
                 self._choices.change(look=name)
 
-    def _choose_view(self, calm: bool) -> None:
-        self._choices.change(calm=calm)
+    def _let_split(self, on: bool) -> None:
+        self._choices.change(split_screen=on)
         self._show_choices()
 
     def _let_look_stay(self, on: bool) -> None:
@@ -723,8 +734,20 @@ class Desk:
         found = [app for app in self._apps.all(self._pc) if app.app_id == app_id]
         if not found:
             raise PcProblem(NO_SUCH_APP)
-        self._pc.open_app(found[0])
-        self._hint(f"Opening {found[0].name}.")
+        app, share = found[0], self.split_screen
+        before = windows_of_app(app.name, self._pc.windows()) if share else []
+        self._pc.open_app(app)
+        self._hint(f"Opening {app.name}.")
+        if share:
+            # Its window takes a moment, and other clicks mustn't wait for it.
+            self._slow.do(lambda: self._try(lambda: self._put_beside(app.name, share, before)))
+
+    def _put_beside(self, name: str, share: Callable[[int], bool], before: list[WindowInfo]) -> None:
+        # An app that is open already may get a second window, or only show the one it has.
+        until = time.monotonic() + (AGAIN_SECONDS if before else OPENING_SECONDS)
+        with suppress(Cancelled):
+            if window := wait_beside(name, self._pc, share, self._token, until, {window.handle for window in before}):
+                self._pc.bring_to_front(window.handle)
 
     def _favourites(self) -> list[AppEntry]:
         """Those that are installed. None before the list of apps is there."""

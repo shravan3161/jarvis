@@ -108,17 +108,17 @@ def tools(s: Services) -> list[Any]:
         ] = "same",
         then: Literal["as_before", "stay", "change"] = "as_before",
     ) -> str:
-        """Change the colours of Jarvis's own window. They change by themselves every minute or two and at every start, unless the owner wants them to stay.
+        """Change the colours of Jarvis's own window. What the owner chooses lasts until Jarvis starts again, unless they want it to stay.
 
         Args:
             colour: next is any other one, same leaves it. For any other word take the closest: नीला is blue, आसमानी or turquoise cyan, नारंगी orange, हरा green, बैंगनी or purple violet, गुलाबी pink, सुनहरा, पीला or yellow gold, लाल red, सफ़ेद or white ice, धानी or light green lime, जामुनी or dark blue indigo, and रंग-बिरंगा or several at once aurora.
-            then: stay keeps the colours from now on, change lets them change by themselves again, as_before leaves that as it is.
+            then: stay keeps the colours from now on, change lets the next start have others again, as_before leaves that as it is.
         """
         desk = _desk(s)
         s.token.check()
         stays = None if then == "as_before" else then == "stay"
         look, stays = desk.change_look("" if colour == "same" else colour, stays)
-        return f"The window is {look} now{' and stays like that.' if stays else '. The colours change by themselves.'}"
+        return f"The window is {look} now{' and stays like that.' if stays else ' until Jarvis starts again.'}"
 
     @tool
     def notepad(action: Literal["get", "add", "change", "clear"], text: str = "", old: str = "") -> str:
