@@ -28,7 +28,7 @@ INTRODUCTION = ("ElevenLabs can give Jarvis a more natural voice. That needs a k
 ALWAYS = ('With ElevenLabs, what you say after "Hey Jarvis" or while Jarvis waits for your answer goes to ElevenLabs as sound, and so does the text Jarvis reads aloud. ElevenLabs '
           'keeps both in the history of your account. Until "Hey Jarvis", nothing you say leaves this PC. It uses the credit of that account, and a free account may not be enough. '
           "You have to be 18 or older. The key is kept in a file on this PC and is only ever sent to ElevenLabs.")
-LATER = 'You can also do this later: click the name beside "Voice" in the System box.'
+LATER = 'You can also do this later: open Settings at the top right, and there "Voice".'
 OPEN = 'document.getElementById("voice-panel").checkVisibility()'
 
 

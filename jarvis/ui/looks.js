@@ -48,6 +48,7 @@ function recolour() {
     const table = [dark[n], neon[n] * .62, neon[n] + (light[n] - neon[n]) * .25, light[n]];
     document.querySelector(`#tint feFunc${part}`).setAttribute("tableValues", table.map(value => value.toFixed(3)).join(" "));
   });
+  showColour();
   // Their list shows which one is chosen. Whatever else may be open has nothing to do with it.
   if (pop?.trigger === get("colours")) pop.update();
 }

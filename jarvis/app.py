@@ -13,7 +13,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from textwrap import shorten
 from typing import TYPE_CHECKING, Any
@@ -23,7 +23,7 @@ from jarvis.archive import Archive
 from jarvis.attachments import ONLY_FILES, Attachments
 from jarvis.brain.cost import Meter
 from jarvis.brain.loop import Brain, NewTalk, Planned
-from jarvis.brain.mind import connect
+from jarvis.brain.mind import connect, model_for_steps
 from jarvis.brain.problems import problem
 from jarvis.brain.prompts import system_prompt
 from jarvis.browser.browser import Browser
@@ -57,6 +57,7 @@ from jarvis.lines import (
     when_due,
 )
 from jarvis.media.studio import Studio
+from jarvis.errors import ToolFailed
 from jarvis.memory import Memory
 from jarvis.modelchoice import ModelChoice
 from jarvis.modelpanel import ModelPanel
@@ -74,6 +75,7 @@ from jarvis.safety.approvals import ANSWER_FIRST, Approvals
 from jarvis.safety.levels import Level
 from jarvis.safety.urls import judge_url
 from jarvis.settings import damaged_notice, load_settings, locked_notice, save_switch, save_values
+from jarvis.settingspanel import SettingsPanel, language_text, voice_state
 from jarvis.sites.crew import Mode
 from jarvis.sites.service import Links, Sites
 from jarvis.skills.agents import Agents
@@ -99,6 +101,7 @@ from jarvis.voice.shelf import Shelf
 from jarvis.voice.speech import Speaker
 from jarvis.voice.text import SpeechFeed, is_stop, speakable, yes_or_no
 from jarvis.voicepanel import VoicePanel
+from jarvis.whatsapp.work import at_work
 
 if TYPE_CHECKING:
     from jarvis.attachments import Attachment
@@ -248,8 +251,19 @@ class App:
         self._model_panel = ModelPanel(self._choice, lambda: self._client, self.bus.emit)
         self._choice.on_change = self._model_panel.show_choice
         self._key_panel = KeyPanel(
-            env, lambda: self._choice.model, self.bus.emit, self._use_key, self._offer_voice, connect
+            env,
+            lambda: self._choice.model,
+            self.bus.emit,
+            self._use_key,
+            self._offer_voice,
+            connect,
+            may_close=lambda: bool(self._key),
         )
+        self._settings_panel = SettingsPanel(
+            paths.data / "connections.json", self._settings_now, self.bus.emit, self._errands.do, self._sign_in_whatsapp, now
+        )
+        self._services: Services | None = None
+        self._wake_threshold = self._settings.wake_threshold
         self._client: Mind | None = None
         self._open_client = connect
         self._make_toolbox = toolbox
@@ -312,6 +326,7 @@ class App:
         if self._window:
             # After the archive, so that what it writes down is there by then.
             self.bus.subscribe(self._talks_panel.listen)
+            self.bus.subscribe(self._settings_panel.listen)
 
     def _make_voice(self) -> None:
         if not self._window:
@@ -419,6 +434,7 @@ class App:
         self._plans.stop()
         self._pack_keeper.stop()
         self._key_panel.stop()
+        self._settings_panel.stop()
         self._voice_panel.stop()
         self._model_panel.stop()
         self._knows_voice_key.set()
@@ -485,7 +501,8 @@ class App:
 
     def _load_brain(self) -> None:
         try:
-            self._brain.set_tools(self._make_toolbox(self._make_services()))
+            self._services = self._make_services()
+            self._brain.set_tools(self._make_toolbox(self._services))
             self._is_loaded = True
             self._connect()
             self._presence.set(loaded=True)
@@ -562,6 +579,7 @@ class App:
             start_hand=lambda: Helper(
                 self._paths, environment, self._env.is_trial, lambda: self._approvals.open_card is not None
             ),
+            quicker=model_for_steps,
             **self._mind(),
         )
 
@@ -598,6 +616,7 @@ class App:
             self._cant_listen.update(self._find_cant_listen)
             self._hindi_notice.update(self._find_hindi_notice)
         self._show_speaking()
+        self._settings_panel.refresh()
 
     def _find_cant_speak(self) -> bool:
         has_no_voice = "voice" in self._models.failed and not self._speaker.can_be_heard
@@ -817,6 +836,7 @@ class App:
     def open_talk(self, talk_id: str) -> None:
         """Goes on with an earlier conversation. The one that is running ends, and stays among the earlier ones."""
         self._talks_panel.close()
+        self._settings_panel.close()
         if talk_id != self._archive.current:
             self._errands.do(lambda: self._go_on_with(talk_id))
 
@@ -914,9 +934,85 @@ class App:
     def open_price_page(self) -> None:
         self._errands.do(lambda: self._open(PRICE_PAGE))
 
+    @_command
+    def open_settings(self) -> None:
+        self._open_panel(self._settings_panel)
+
+    @_command
+    def close_settings(self) -> None:
+        self._settings_panel.close()
+
+    @_command
+    def open_key_panel(self) -> None:
+        """The owner wants to use another key."""
+        if not self._would_be_covered():
+            self._key_panel.open()
+
+    @_command
+    def close_key_panel(self) -> None:
+        self._key_panel.close()
+
+    @_command
+    def connect_whatsapp(self) -> None:
+        self._settings_panel.connect_whatsapp()
+
+    @_command
+    def set_effort(self, effort: str) -> None:
+        """Counts from the next conversation on."""
+        self._brain.effort = effort
+        self._save_values({"effort": effort})
+
+    @_command
+    def set_wake_threshold(self, threshold: float) -> None:
+        self._wake_threshold = threshold
+        self._voice.set_wake_threshold(threshold)
+        self._save_values({"wake_threshold": threshold})
+
+    @_command
+    def set_briefing(self, on: bool) -> None:
+        self._herald.briefing = on
+        self._save_values({"morning_briefing": on})
+
+    @_command
+    def set_warnings(self, on: bool) -> None:
+        self._herald.warnings = on
+        self._save_values({"warnings": on})
+
+    @_command
+    def set_startup(self, on: bool) -> None:
+        """No card asks once more: the owner has clicked on it themselves, and beside it stands what it does."""
+        self._settings_panel.change(lambda: self._pc.start_with_windows(on))
+
+    @_command
+    def forget_fact(self, fact_id: str) -> None:
+        self._settings_panel.change(lambda: self._memory.remove(fact_id))
+
     # What the commands need
 
-    def _open_panel(self, panel: VoicePanel | ModelPanel | TalksPanel) -> None:
+    def _settings_now(self) -> dict[str, Any]:
+        """What the panel with the settings shows. Of the keys only whether they are there."""
+        return {
+            "claude": "on" if self._key else "off",
+            "elevenlabs": voice_state(self._service, self._knows_voice_key.is_set()),
+            "can_open_voice": self._env.voice_url is not None,
+            "language": language_text(self._language.choice),
+            "wake_threshold": self._wake_threshold,
+            "can_choose_model": self._client is not None,
+            "effort": self._brain.effort,
+            "briefing": self._herald.briefing,
+            "warnings": self._herald.warnings,
+            "starts_with_windows": run_blocking(self._pc.starts_with_windows, CancelToken(), "startup"),
+            "keep_talks": self._archive.is_on,
+            "facts": [{"id": fact.id, "text": fact.text} for fact in self._memory.facts()],
+        }
+
+    def _sign_in_whatsapp(self, token: CancelToken) -> None:
+        if not self._services:
+            raise ToolFailed("Jarvis is still getting ready.")
+        with at_work(replace(self._services, token=token)):
+            pass
+
+    def _open_panel(self, panel: VoicePanel | ModelPanel | TalksPanel | SettingsPanel) -> None:
         if self._would_be_covered():
             return
         panel.open()
@@ -925,6 +1021,13 @@ class App:
             panel.close()
 
     def _close_panels(self) -> None:
+        """Something needs the owner now, and nothing may cover it."""
+        self._close_upper_panels()
+        self._key_panel.close()
+        self._settings_panel.close()
+
+    def _close_upper_panels(self) -> None:
+        """Those that can lie over the settings."""
         self._voice_panel.close()
         self._model_panel.close()
         self._talks_panel.close()
@@ -937,6 +1040,7 @@ class App:
 
     def _save_values(self, values: dict[str, Any]) -> None:
         self._save(lambda: save_values(self._paths.settings_file, values))
+        self._settings_panel.refresh()
 
     def _save(self, save: Callable[[], None]) -> None:
         """Saves a choice of the owner, which counts already."""
@@ -956,7 +1060,8 @@ class App:
     def _offer_voice(self) -> None:
         """Claude's key is there. Now the owner can decide about ElevenLabs, unless they have done so already."""
         self._knows_voice_key.wait()
-        if self._service.is_wanted and not self._service.has_key:
+        # Whoever has come from the settings sees there that ElevenLabs isn't connected.
+        if self._service.is_wanted and not self._service.has_key and not self._settings_panel.is_open:
             self.open_voice_panel()
 
     def _use_key(self, key: str) -> None:
@@ -972,6 +1077,7 @@ class App:
                 key = self._key
                 self._client = self._open_client(key, self._env.base_url) if key else None
                 self._brain.set_client(self._client)
+        self._settings_panel.refresh()
 
     def _listen_if_wanted(self) -> None:
         """Without a key nothing that is said could be answered, so the microphone stays closed."""
@@ -1138,7 +1244,7 @@ class App:
             if self._power.running:
                 self._close_panels()
         elif kind == "key_panel" and event["open"]:
-            self._close_panels()
+            self._close_upper_panels()
         elif kind == "state":
             log.event("state", state=event["state"])
 

@@ -133,6 +133,18 @@ class Steps:
         shown = self._scene.open(self._asked, self._task)
         return f"Now: {spelled_out(datetime.now())}\n\n<task>\n{self._task}\n</task>\n\n{shown}"
 
+    def find(
+        self, wanted: Callable[[Collection[Control]], Control | None], seconds: float, every: float
+    ) -> Control | None:
+        """Reads the window until this finds something in it, without asking Claude. None: the time is up."""
+        until = time.monotonic() + seconds
+        while (found := wanted(self._scene.controls.values())) is None and time.monotonic() < until:
+            self._scene.pause(every)
+            self._scene.read()
+            if self._scene.why_over:
+                return None
+        return found
+
     def run(self, call: dict[str, Any]) -> tuple[str, bool]:
         """Runs a call of Claude's. Returns what Claude is told, and whether the rest of its reply may follow."""
         name = call["name"]
@@ -258,7 +270,9 @@ class Steps:
     def wait(self, seconds: int) -> str:
         seconds = min(max(seconds, SHORTEST_WAIT), LONGEST_WAIT)
         self._owner.see("waiting")
-        return self._scene.told(f"Waited {seconds} s.", self._scene.news(float(seconds)))
+        started = time.monotonic()
+        news = self._scene.wait(float(seconds))
+        return self._scene.told(f"Waited {time.monotonic() - started:.0f} s.", news)
 
     def finish(self, done: bool, report: str) -> str:
         if done and self._is_unseen:

@@ -9,7 +9,7 @@ from pathlib import Path
 LIBRARY = "anthropic"
 MAKER = "jarvis.brain.claude"
 MAY_TAKE = {
-    "jarvis.brain.mind": {"connect", "Mind", "Request", "Reply", "CallFailed", "Model", "Item", "TextDelta", "BlockStart", "STAYS", "cost_of", "quick_model"},
+    "jarvis.brain.mind": {"connect", "Mind", "Request", "Reply", "CallFailed", "Model", "Item", "TextDelta", "BlockStart", "STAYS", "cost_of", "model_for_steps", "quick_model"},
     "jarvis.brain.loop": {"Brain", "NewTalk", "Planned"},
     "jarvis.brain.cost": {"Meter"},
     "jarvis.brain.prompts": {"system_prompt"},

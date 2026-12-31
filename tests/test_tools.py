@@ -90,7 +90,7 @@ def json_type(schema: dict[str, Any], whole: dict[str, Any]) -> str:
 
 def test_b02_the_tools_of_the_spec(dry: Bench) -> None:
     spec = spec_tools()
-    assert len(spec) == 56
+    assert len(spec) == 57
     schemas = dry.toolbox.schemas()
     assert [t["name"] for t in schemas] == [*spec]
     for tool in schemas:
@@ -128,6 +128,7 @@ LABELS = [
     ("volume", {"action": "set", "percent": 5}, "Sound volume", "5 percent"), ("volume", {"action": "up", "percent": 5}, "Sound volume", "up"),
     ("volume", {"action": "mute"}, "Sound volume", "mute"), ("brightness", {"action": "set", "percent": 40}, "Screen brightness", "40 percent"),
     ("brightness", {"action": "up"}, "Screen brightness", "up"),
+    ("play_on_spotify", {"song": "Knife Prty", "artist": "Deftones"}, "Playing on Spotify", "Knife Prty"),
     ("media_key", {"action": "next"}, "Media control", "next"), ("weather", {}, "Checking the weather", ""),
     ("weather", {"place": "Pune, India"}, "Checking the weather", "Pune, India"), ("news", {"topic": "sport"}, "Getting the news", "sport"),
     ("news", {"topic": "same"}, "Getting the news", ""), ("news", {"headline": 3}, "Getting the news", "headline 3"), ("news", {}, "Getting the news", ""),

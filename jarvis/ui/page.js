@@ -1045,10 +1045,15 @@ function showNext({text}) {
 function coverWith(panel, open, first) {
   const wasOpen = !panel.hidden;
   panel.hidden = !open;
-  const isCovered = [...document.querySelectorAll(".panel")].some(other => !other.hidden);
+  const shown = [...document.querySelectorAll(".panel")].filter(other => !other.hidden);
+  const isCovered = shown.length > 0;
+  // The others open over the settings, and lead back there.
+  const settings = get("settings-panel");
+  settings.inert = shown.some(other => other !== settings);
   for (const part of document.querySelectorAll("main, #strip")) part.inert = isCovered;
   if (open && !wasOpen) first.focus();
   if (isCovered) closeOverlays();
+  if (wasOpen && !open && isCovered && !settings.inert) get("settings-title").focus();
   if (isCovered || !wasOpen) return;
   if (card && !get("input").value) get("card-title").focus();
   else get("input").focus();
@@ -1064,6 +1069,7 @@ function showKeyState(what, {open, message, kind}) {
 
 function showKeyPanel(event) {
   showKeyState("key", event);
+  get("key-done").hidden = !event.can_close || event.kind === "busy";
   coverWith(get("key-panel"), event.open, get("key-input"));
 }
 
@@ -1166,6 +1172,7 @@ function showNameOn(button, text, what) {
 
 function showVoiceName({text, can_open}) {
   showNameOn(get("voice-name"), text, "Choose Jarvis's voice");
+  get("speaks-as").textContent = get("voice-name").textContent;
   hasVoicePanel = can_open;
   allowPanels();
 }
@@ -1252,6 +1259,7 @@ function allowPanels() {
   get("model-name").disabled = mustWait;
   get("talks").disabled = mustWait;
   get("recent-all").disabled = mustWait;
+  get("settings").disabled = mustWait;
 }
 
 // Events from Python
@@ -1306,9 +1314,13 @@ const actions = {
   mic: ({state}) => {
     showSwitch("mic", state, MIC[state]);
     body.dataset.ear = state;
+    showEar(state);
     sayBriefly();
   },
-  voice: ({on}) => showSwitch("voice", on ? "on" : "off", on ? "Voice on" : "Voice off"),
+  voice: ({on}) => {
+    showSwitch("voice", on ? "on" : "off", on ? "Voice on" : "Voice off");
+    get("settings-speaks").checked = on;
+  },
   can_stop: ({on}) => {
     get("stop").disabled = !on;
   },
@@ -1337,9 +1349,13 @@ const actions = {
   key_panel: showKeyPanel,
   voice_used: showVoiceName,
   voice_panel: showVoicePanel,
-  model_used: ({text}) => showNameOn(get("model-name"), text, "Choose the model that thinks for Jarvis"),
+  model_used: ({text}) => {
+    showNameOn(get("model-name"), text, "Choose the model that thinks for Jarvis");
+    get("thinks-with").textContent = get("model-name").textContent;
+  },
   model_panel: showModelPanel,
   talks_panel: showTalksPanel,
+  settings: showSettings,
   recent_talks: showRecent,
   recalled: recall,
 };
@@ -1452,8 +1468,11 @@ function showLarge() {
 }
 
 function useShortcut(event) {
-  if (!get("key-panel").hidden) return;
-  for (const [panel, close] of [["voice-panel", "close_voice_panel"], ["model-panel", "close_model_panel"], ["talks-panel", "close_talks"]]) {
+  // The first key can't be left out.
+  if (!get("key-panel").hidden && get("key-done").hidden) return;
+  // From the top down: the settings lie beneath the others.
+  for (const [panel, close] of [["key-panel", "close_key_panel"], ["voice-panel", "close_voice_panel"], ["model-panel", "close_model_panel"],
+    ["talks-panel", "close_talks"], ["settings-panel", "close_settings"]]) {
     if (get(panel).hidden) continue;
     if (event.key === "Escape") ask(close);
     return;
@@ -1464,6 +1483,7 @@ function useShortcut(event) {
   if (event.key === "Escape") card ? answer("no") : closeOverlays() || ask("stop");
   else if (letter === "n") ask("new_conversation");
   else if (letter === "h" && !get("talks").disabled) ask("open_talks");
+  else if (letter === "," && !get("settings").disabled) ask("open_settings");
   else if (letter === " ") speakUp(event);
   else if (letter === "m" && !get("mic").disabled) get("mic").click();
   else if (event.key === "F11") ask("desk", "full_screen");
@@ -1487,6 +1507,7 @@ function start() {
   Object.assign(actions, deskActions);
   drawLevel();
   startDesk();
+  connectSettings();
   takeLook(look());
   connectControls();
   watchStart();

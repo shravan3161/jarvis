@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from jarvis import log
 from jarvis.safety.levels import Level
 from jarvis.safety.urls import judge_url
-from jarvis.settings import LANGUAGES
+from jarvis.settings import EFFORTS, HIGHEST_THRESHOLD, LANGUAGES, LOWEST_THRESHOLD
 from jarvis.ui.told import Told, add_joined
 
 if TYPE_CHECKING:
@@ -34,6 +34,7 @@ PARTS = (
     "looks.js",
     "wave.js",
     "desk.js",
+    "settings.js",
 )
 FONTS = ("rajdhani-medium.woff2", "rajdhani-bold.woff2", "orbitron.ttf")
 
@@ -178,6 +179,39 @@ class PageApi:
     def open_talk(self, *given: object) -> None:
         self._post("open_talk", given)
 
+    def open_settings(self, *given: object) -> None:
+        self._post("open_settings", given)
+
+    def close_settings(self, *given: object) -> None:
+        self._post("close_settings", given)
+
+    def open_key_panel(self, *given: object) -> None:
+        self._post("open_key_panel", given)
+
+    def close_key_panel(self, *given: object) -> None:
+        self._post("close_key_panel", given)
+
+    def connect_whatsapp(self, *given: object) -> None:
+        self._post("connect_whatsapp", given)
+
+    def set_effort(self, *given: object) -> None:
+        self._post("set_effort", given)
+
+    def set_wake_threshold(self, *given: object) -> None:
+        self._post("set_wake_threshold", given)
+
+    def set_briefing(self, *given: object) -> None:
+        self._post("set_briefing", given)
+
+    def set_warnings(self, *given: object) -> None:
+        self._post("set_warnings", given)
+
+    def set_startup(self, *given: object) -> None:
+        self._post("set_startup", given)
+
+    def forget_fact(self, *given: object) -> None:
+        self._post("forget_fact", given)
+
 
 def make_post(app: App, sender: PageSender) -> Callable[..., None]:
     """The only way from the page into the app. Whatever comes, nothing is raised and nothing is answered."""
@@ -268,6 +302,28 @@ def _pass_on(app: App, sender: PageSender, *given: object) -> None:
             app.delete_talk(talk_id)
         case ("keep_talks", (bool(on),)):
             app.keep_talks(on)
+        case ("open_settings", ()):
+            app.open_settings()
+        case ("close_settings", ()):
+            app.close_settings()
+        case ("open_key_panel", ()):
+            app.open_key_panel()
+        case ("close_key_panel", ()):
+            app.close_key_panel()
+        case ("connect_whatsapp", ()):
+            app.connect_whatsapp()
+        case ("set_effort", (str(effort),)) if effort in EFFORTS:
+            app.set_effort(effort)
+        case ("set_wake_threshold", (float(threshold),)) if LOWEST_THRESHOLD <= threshold <= HIGHEST_THRESHOLD:
+            app.set_wake_threshold(threshold)
+        case ("set_briefing", (bool(on),)):
+            app.set_briefing(on)
+        case ("set_warnings", (bool(on),)):
+            app.set_warnings(on)
+        case ("set_startup", (bool(on),)):
+            app.set_startup(on)
+        case ("forget_fact", (str(fact_id),)) if len(fact_id) <= LONGEST_ID:
+            app.forget_fact(fact_id)
 
 
 class PageSender:

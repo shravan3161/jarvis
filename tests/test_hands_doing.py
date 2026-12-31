@@ -401,3 +401,21 @@ def test_a_control_that_does_not_know_such_orders() -> None:
     with pytest.raises(ControlProblem) as problem:
         act(lambda: node.pattern("Invoke").Invoke())
     assert problem.value.kind == "unable"
+
+
+@pytest.mark.parametrize("address, in_browser, before, is_quick", [
+    ("", False, "", True), ("", True, "", False), ("", False, ADDRESS, False), (ADDRESS, True, "", True)])
+def test_an_app_whose_page_has_no_address_is_read_at_once(monkeypatch: pytest.MonkeyPatch, address: str, in_browser: bool, before: str, is_quick: bool) -> None:
+    """Spotify is such a page. Every look at it once took seven seconds. In a browser, the page is still to come."""
+    chat = Chat(monkeypatch)
+    page = Part(1, "Document", Part(2, "Button", Name="Play"), Name="Spotify", ValueValue=address)
+    fronts: list[int] = []
+    monkeypatch.setattr(doing, "outermost_pages", lambda root: [page])
+    monkeypatch.setattr(doing, "message_box_of", lambda root: None)
+    monkeypatch.setattr(doing, "PAGE_SECONDS", 0.05)
+    monkeypatch.setattr(doing, "FRONT_SECONDS", 0.05)
+    chat.hands._read = lambda handle: page
+    chat.hands._address = before
+    chat.hands._bring_to_front = fronts.append
+    assert chat.hands._look(7, needs_page=True, in_browser=in_browser) is page
+    assert fronts == ([] if is_quick else [7])

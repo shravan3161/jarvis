@@ -87,7 +87,7 @@ def hands_tools(steps: Steps) -> list[Any]:
 
     @tool
     def wait(seconds: int) -> str:
-        """Wait 1 to 10 seconds, for example while a page is loading, and get what has changed."""
+        """Wait up to this many seconds, 1 to 10, for example while a page is loading, and get what has changed. It ends as soon as something has."""
         return steps.wait(seconds)
 
     @tool

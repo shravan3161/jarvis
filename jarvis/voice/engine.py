@@ -314,6 +314,10 @@ class Voice:
         self._messages.put(self._stop_listening)
         self._asking.cancel()
 
+    def set_wake_threshold(self, threshold: float) -> None:
+        """How sure it has to be that it has heard its name. Counts at once."""
+        self._threshold = threshold
+
     @property
     def was_called(self) -> bool:
         """Somebody has said "Hey Jarvis", and what they say now hasn't been worked out yet."""

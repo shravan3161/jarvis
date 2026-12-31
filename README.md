@@ -46,14 +46,15 @@ In the middle is your conversation, and around it is what you look at every day.
 - **Right**: what Jarvis is doing, your latest conversations, the volume and "Theme".
 - **Bottom**: your favourite apps, and "All apps", which also has your folders and the pages of Windows' settings. The star in the list of apps puts one in the row.
 - **The colours.** Click "Theme" for one of twelve colours. It stays until the next start, or for good with "Keep this colour".
-- **Top right**: minimise, maximise or restore, and close.
+- **Top right**: "Settings", minimise, maximise or restore, and close.
+- **Settings.** Click "Settings" at the top right, or press Ctrl+comma. "Connections" shows whether Claude, ElevenLabs and WhatsApp are connected, and there you change a key. "Voice" has the voice, the language, the microphone and how easily Jarvis hears its name. "Model" has the model, how hard it thinks, and the cost. "General" has the morning briefing, the warnings, starting with Windows, your conversations, what Jarvis remembers, the colour, the city and the news. A key itself is never shown.
 - **Beside an app.** When Jarvis opens an app, the app gets the left 70 percent of the screen, and Jarvis stands beside it as a narrow panel. "Expand" at the top, or F11, makes Jarvis large again. If you don't want that, take the tick from "Open apps beside Jarvis" under "All apps".
 - **By asking.** The news, the notepad, the music and timers have no panel. Ask Jarvis for them.
 - **Another model.** Jarvis thinks with Claude Opus 5.6. Click its name at the lower left to choose another Claude and to see what each of them costs. Your conversation goes on, and the voice, your files, what Jarvis remembers and what it has to ask you stay the same. One more click goes back to the model before. "Auto", at the top of that list, saves money: a small, cheap Claude answers greetings and short questions, and the model you had chosen does everything else, such as documents, code, websites and research.
 
 ## A better voice with ElevenLabs
 
-Without it, Jarvis speaks with a voice that is built in. With a key from ElevenLabs it sounds more natural, and ElevenLabs also turns what you say into text. Click "built-in" beside "Voice" in the System box, press "Open the key page", sign in and create a key. If you are asked what it may do, allow text to speech, speech to text and reading voices. Copy the key straight away, because the page shows it only once. Then paste it into Jarvis and save. Jarvis picks a voice and says hello. In the same place you can listen to other voices or go back to the built-in one.
+Without it, Jarvis speaks with a voice that is built in. With a key from ElevenLabs it sounds more natural, and ElevenLabs also turns what you say into text. Open "Settings" at the top right, click "Add key" beside ElevenLabs, press "Open the key page", sign in and create a key. If you are asked what it may do, allow text to speech, speech to text and reading voices. Copy the key straight away, because the page shows it only once. Then paste it into Jarvis and save. Jarvis picks a voice and says hello. In the same place you can listen to other voices or go back to the built-in one.
 
 - It uses the credit of your ElevenLabs account. By the price list of 24 December 2026, a minute of speech costs about 4 US cents and an hour of listening 20. The free plan may not be enough; the smallest paid one costs 6 dollars a month. You have to be 18 or older.
 - What you say after "Hey Jarvis", or while Jarvis waits for your answer, goes to ElevenLabs as sound, and so does the text Jarvis reads aloud. ElevenLabs keeps both in the history of your account. On its site, under "Data use", you can forbid it to learn from them.
@@ -94,6 +95,7 @@ Jarvis can work in another app or on a web page: read it, press buttons and fill
 - It never pays or orders, never reads or types passwords, codes or card numbers, and stays out of banks, password managers and private windows. Some programs, such as games, can't be used this way.
 - **Web pages.** "Find the cheapest morning train to Pune on Friday." "Fill in this form." Jarvis does that by itself in a browser window of its own, beside the main one. Sign-ins made there last, but it doesn't know those of your own browser. Right before something is sent, booked or agreed to, it tells you what it is and asks; a spoken yes is enough. Passwords, codes and paying stay with you.
 - **WhatsApp.** The first time, a code appears in that window. On your phone open WhatsApp, Linked devices, Link a device, and point it at the code. Jarvis notices and carries on. When you say whom to write to and what, the message goes out at once. When Jarvis has written the text itself, it reads it out first and waits for your yes. It also reads chats and downloads what somebody has sent, into `Downloads\WhatsApp`. WhatsApp doesn't officially support being used by a program, so use this for your own ordinary messages only, not for many people at once.
+- **Music.** "Play Knife Prty by Deftones on Spotify" searches in the Spotify app, presses play and checks that it plays. "Pause", "next song" and "previous song" work for whatever is playing.
 - **Videos and pictures.** Cut, join, faster, slower, backwards, mute, music, text in any language, 9:16 or square, small enough for WhatsApp, MP3, GIF. The original always stays as it is, and the new file opens when it is ready. Jarvis draws pictures too: "Make an invitation for Aarav's birthday, in Hindi." Posters, cards, logos, menus, certificates and diagrams, as a picture or as a PDF to print, with your own photo in it if you like. That takes a minute or two. Then say what should be different, or "take that back". It can't make pictures that look like photos.
 
 ## Websites
@@ -117,7 +119,7 @@ Say what it is for, and a window opens in which the site grows while Jarvis buil
 
 ## Settings
 
-Close Jarvis, open `data\settings.json` with Notepad, change a value, save, and start Jarvis again. The window sets the others.
+Most of them are in the window, under "Settings". You can also close Jarvis, open `data\settings.json` with Notepad, change a value, save, and start Jarvis again.
 
 | Name | What it does |
 |---|---|
@@ -130,7 +132,7 @@ Close Jarvis, open `data\settings.json` with Notepad, change a value, save, and 
 ## If something doesn't work
 
 - **Jarvis doesn't hear you.** Look at the Mic button. In Windows, open Settings, Privacy & security, Microphone, and let desktop apps use it. If that is right, open Settings, System, Sound, and see whether the right microphone is chosen and its bar moves when you speak.
-- **Jarvis says that the account has no credit.** Add some on the Anthropic site, under Billing. **You want to use another Claude key.** Delete the old one on the key page. At your next question Jarvis asks for a new one.
+- **Jarvis says that the account has no credit.** Add some on the Anthropic site, under Billing. **You want to use another Claude key.** Open "Settings" and click "Change key" beside Claude.
 - **You want to know what is wrong.** Close Jarvis first. Open the Jarvis folder in File Explorer, click into the address bar, type `cmd` and press Enter. Then copy this line, paste it there and press Enter: `.venv\Scripts\python.exe -m jarvis --check`. It tries every part and prints a line about each.
 - **Details for someone who helps you** are in `data\logs`. The key and your conversations are never written there.
 

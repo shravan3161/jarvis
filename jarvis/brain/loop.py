@@ -203,7 +203,8 @@ class Brain:
         # Whether the last reply asks the owner something. What they say next may be the answer.
         self.has_asked = False
         self._choice = choice
-        self._settings = settings
+        # How hard Claude thinks. A conversation keeps what it has begun with.
+        self.effort = settings.effort
         self._make_system = make_system
         self._meter = meter
         self._speech = speech
@@ -493,7 +494,7 @@ class Brain:
     def _new_history(self, toolbox: ToolBox) -> Conversation:
         history = Conversation(
             model=self._choice.model,
-            effort=self._settings.effort,
+            effort=self.effort,
             system=self._make_system(),
             tools=toolbox.schemas(),
             plain=self.plain,

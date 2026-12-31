@@ -14,7 +14,9 @@ from jarvis.voicepanel import LANGUAGE_ROWS
 METHODS = ("ready", "expect", "send_text", "stop", "stop_power", "answer_card", "set_mic", "set_voice", "new_conversation", "open_link", "open_key_page", "save_key",
            "open_voice_panel", "close_voice_panel", "use_built_in_voice", "open_voice_page", "save_voice_key", "choose_voice", "hear_voice", "choose_language", "desk",
            "talk", "open_model_panel", "close_model_panel", "choose_model", "use_model_before", "open_price_page",
-           "open_talks", "close_talks", "find_talks", "delete_talk", "keep_talks", "open_talk", "attach", "detach", "copy")
+           "open_talks", "close_talks", "find_talks", "delete_talk", "keep_talks", "open_talk", "attach", "detach", "copy",
+           "open_settings", "close_settings", "open_key_panel", "close_key_panel", "connect_whatsapp", "set_effort", "set_wake_threshold", "set_briefing",
+           "set_warnings", "set_startup", "forget_fact")
 # The three of F1, and what is left on this PC, whose screen is too low for the usual window.
 SIZES = {"normal": (1106, 700), "small": (766, 520), "large": (1700, 950), "here": (1106, 608)}
 # The whole screen of most PCs, and the same with a title bar and the taskbar

@@ -45,6 +45,7 @@
     <symbol id="i-previous" viewBox="0 0 24 24"><path class="solid" d="M19 6v12l-8.5-6zM6.5 6h3v12h-3z"/></symbol>
     <symbol id="i-large" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path class="solid" d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M10.300 3h3.400l.5 2.600 1.900 1.100 2.500-.9 1.700 2.900-2 1.700v2.200l2 1.700-1.700 2.900-2.500-.9-1.900 1.100-.5 2.600h-3.400l-.5-2.600-1.900-1.100-2.500.9-1.700-2.900 2-1.700v-2.200l-2-1.700 1.700-2.900 2.500.9 1.900-1.100z"/></symbol>
     <symbol id="i-frame" viewBox="0 0 24 24"><path d="M5.500 5.500h13v13h-13z"/></symbol>
     <symbol id="i-unframe" viewBox="0 0 24 24"><path d="M4.500 8.500h11v11h-11zM8.500 8.500v-4h11v11h-4"/></symbol>
     <symbol id="i-new" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4zM12 7.8v5.4M9.3 10.5h5.4"/></symbol>
@@ -315,11 +316,65 @@
   </div>
   <ol id="days" aria-label="Days of the month"></ol>
   <button type="button" id="expand" class="bare icon" title="Make Jarvis large again (F11)" hidden><svg aria-hidden="true"><use href="#i-large"/></svg><span>Expand</span></button>
+  <button type="button" id="settings" class="bare icon" aria-label="Settings" title="Settings (Ctrl+,)"><svg aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
   <button type="button" id="minimise" class="bare icon" aria-label="Minimise" title="Minimise"><svg><use href="#i-minimise"/></svg></button>
   <button type="button" id="full-screen" class="bare icon" aria-label="Maximise" title="Maximise (F11)"><svg><use href="#i-frame"/></svg></button>
   <button type="button" id="close" class="bare icon" aria-label="Close Jarvis" title="Close Jarvis"><svg><use href="#i-close"/></svg></button>
 </header>
 
+
+<!-- Before the other panels, so that they open over it. -->
+<div id="settings-panel" class="panel" role="dialog" aria-labelledby="settings-title" hidden>
+  <div>
+    <div class="head"><h1 id="settings-title" tabindex="-1">Settings</h1><button type="button" id="settings-close" class="bare icon" aria-label="Close" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+    <div id="settings-tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" data-part="connections">Connections</button>
+      <button type="button" role="tab" data-part="voice">Voice</button>
+      <button type="button" role="tab" data-part="model">Model</button>
+      <button type="button" role="tab" data-part="general">General</button>
+    </div>
+    <div id="settings-parts">
+      <div role="tabpanel" data-part="connections" aria-label="Connections">
+        <div class="set"><span><b>Claude</b><small id="claude-note"></small></span><i id="claude-state" class="badge"></i><button type="button" id="claude-change"></button></div>
+        <div class="set"><span><b>ElevenLabs</b><small id="elevenlabs-note"></small></span><i id="elevenlabs-state" class="badge"></i><button type="button" id="elevenlabs-change"></button></div>
+        <div class="set"><span><b>WhatsApp</b><small id="whatsapp-note"></small></span><i id="whatsapp-state" class="badge"></i><button type="button" id="whatsapp-connect"></button></div>
+        <p class="aside">A key is kept in a file on this PC and only goes to the service it belongs to. Jarvis never shows it again.</p>
+      </div>
+      <div role="tabpanel" data-part="voice" aria-label="Voice and language">
+        <div class="set"><span><b>Voice</b><small id="speaks-as">Built-in</small></span><button type="button" id="settings-built-in" hidden>Use built-in</button><button type="button" id="settings-voice">Choose voice</button></div>
+        <div class="set"><span><b>Language you talk in</b><small id="language-note"></small></span><button type="button" id="settings-language">Change</button></div>
+        <label class="set"><span><b>Read answers aloud</b><small>Off: answers are only on the screen.</small></span><input id="settings-speaks" type="checkbox"></label>
+        <label class="set"><span><b>Microphone</b><small id="ear-note"></small></span><input id="settings-mic" type="checkbox"></label>
+        <div class="set"><span><b>How sure it must be of "Hey Jarvis"</b><small id="wake-note"></small></span><input id="settings-wake" type="range" min="0.1" max="0.9" step="0.05" aria-label="How sure Jarvis must be that it has heard its name"></div>
+        <div class="set"><span><b>Microphone and loudspeaker</b><small>Windows decides which ones are used.</small></span><button type="button" id="settings-sound">Sound settings</button></div>
+      </div>
+      <div role="tabpanel" data-part="model" aria-label="Model and cost">
+        <div class="set"><span><b>Model</b><small id="thinks-with"></small></span><button type="button" id="settings-model">Change</button></div>
+        <div class="set"><span><b>Effort</b><small>More takes longer and costs more. Counts from your next new conversation on.</small></span><select id="settings-effort" aria-label="Effort">
+          <option value="low">Low</option><option value="medium">Medium (usual)</option><option value="high">High</option><option value="xhigh">Very high</option><option value="max">Highest</option>
+        </select></div>
+        <div class="set"><span><b>Cost so far</b><small>Claude, estimated, since Jarvis started. ElevenLabs isn't included.</small></span><b class="amount" data-value="cost">--</b></div>
+        <div class="set"><span><b>Prices</b><small>What each model costs, on Anthropic's site.</small></span><button type="button" id="settings-price">Price page</button></div>
+      </div>
+      <div role="tabpanel" data-part="general" aria-label="General">
+        <label class="set"><span><b>Morning briefing</b><small>Once a morning: the day, the weather and your reminders.</small></span><input id="settings-briefing" type="checkbox"></label>
+        <label class="set"><span><b>Warnings</b><small>When the battery is low or a drive is almost full.</small></span><input id="settings-warnings" type="checkbox"></label>
+        <label class="set"><span><b>Start with Windows</b><small>Opens minimised when you sign in, and listens if the microphone is on. Needs about 700 MB of memory.</small></span><input id="settings-startup" type="checkbox"></label>
+        <label class="set"><span><b>Open apps beside Jarvis</b><small>The app gets the left 70 percent of the screen.</small></span><input id="settings-split" type="checkbox"></label>
+        <label class="set"><span><b>Keep conversations</b><small>Only on this PC, so that you can go on with them later.</small></span><input id="settings-keep" type="checkbox"></label>
+        <div class="set"><span><b>Earlier conversations</b><small>Search, open or delete them.</small></span><button type="button" id="settings-talks">Open</button></div>
+        <div class="set"><span><b>What Jarvis remembers</b><small id="facts-note"></small></span></div>
+        <details id="facts" hidden><summary>Show them</summary><ul id="facts-list"></ul></details>
+        <div class="set"><span><b>Colour</b></span><select id="settings-colour" aria-label="Colour"></select></div>
+        <label class="set"><span><b>Keep this colour</b><small>Otherwise it stays until Jarvis starts again.</small></span><input id="settings-colour-stays" type="checkbox"></label>
+        <div class="set"><span><b>Weather</b><small id="city-note"></small></span><button type="button" id="settings-city">Change city</button></div>
+        <div class="set"><span><b>News</b><small id="news-note"></small></span><button type="button" id="settings-news">Change</button></div>
+        <div class="set"><span><b>Windows</b><small>Screen, network, Bluetooth, power and more.</small></span><button type="button" id="settings-windows">Open</button></div>
+      </div>
+    </div>
+    <p id="settings-status" class="panel-status" role="status"></p>
+  </div>
+</div>
 
 <div id="key-panel" class="panel" role="dialog" aria-labelledby="key-title" hidden>
   <div>
@@ -342,6 +397,7 @@
       and a new account needs some credit before Jarvis can answer. You add it on the same site, under Billing. A
       Claude subscription doesn't pay for Jarvis by itself, but Max, Ultra and Team come with monthly API credit: claim
       it on claude.ai, in the settings under Billing.</p>
+    <div class="panel-foot"><button type="button" id="key-done" hidden>Keep my key</button></div>
   </div>
 </div>
 
@@ -387,7 +443,7 @@
       <button type="button" id="voice-built-in">Use the built-in voice</button>
       <button type="button" id="voice-done"></button>
     </div>
-    <p id="voice-later" hidden>You can also do this later: click the name beside "Voice" in the System box.</p>
+    <p id="voice-later" hidden>You can also do this later: open Settings at the top right, and there "Voice".</p>
   </div>
 </div>
 
@@ -418,8 +474,8 @@
   </div>
 </div>
 
-<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, wave.js the waveform of the voice, and
-     desk.js everything else. -->
+<!-- They share one scope: page.js has the conversation and the helpers, looks.js the colours, wave.js the waveform of the voice,
+     settings.js the settings, and desk.js everything else. -->
 <script nonce="{{nonce}}">
 (() => {
 "use strict";
@@ -427,6 +483,7 @@
 {{looks.js}}
 {{wave.js}}
 {{desk.js}}
+{{settings.js}}
 start();
 })();
 </script>

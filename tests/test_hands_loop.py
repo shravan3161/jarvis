@@ -14,13 +14,16 @@ import pytest
 from hands_bench import (
     COST, Call, FakeHand, FakeWindow, HandsBench, Script, app_window, call, chat, control, fake_window, fill, finish, press, reply, said,
 )
-from jarvis.brain.mind import CallFailed
+from jarvis.brain.mind import CallFailed, model_for_steps
 from jarvis.cancel import CancelToken
 from jarvis.hands.cards import PROBLEMS
 from jarvis.hands.link import A_PART, CURSOR, EMPTY, UNKNOWN, Done, HandProblem, Helper, StepFailed, View
 from jarvis.hands.view import write_down
 from jarvis.safety.levels import Level
-from jarvis.tools import apps, use_app
+from jarvis.hands.worker import Worker
+from jarvis.pc.base import AppEntry
+from jarvis.tools import apps, spotify, use_app
+from jarvis.tools.registry import ToolBox
 
 NOT_RUN = "Not run, because an earlier step in the same reply didn't work."
 UNSURE = "The last step may or may not have been done. Tell the owner, and don't repeat it before they have looked."
@@ -1168,3 +1171,89 @@ def test_the_clock_waits_for_the_owner() -> None:
     watch.go_on()
     watch.go_on()
     assert watch.seconds < 0.04
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Being quick: waiting, the model for the steps, and a song without Claude
+# ---------------------------------------------------------------------------------------------------------------------
+
+def test_waiting_ends_when_something_has_changed(hands: HandsBench) -> None:
+    timer = threading.Timer(0.6, lambda: hands.hand.here.add(control("text", "Loaded")))
+    hands.before_reply = lambda: None if timer.is_alive() or timer.finished.is_set() else timer.start()
+    started = time.monotonic()
+    hands.do([call("wait", seconds=10)], [finish()])
+    assert time.monotonic() - started < 4 and "Loaded" in texts(hands.script)[0][0]
+
+
+def test_waiting_ends_when_the_time_is_up(hands: HandsBench) -> None:
+    started = time.monotonic()
+    hands.do([call("wait", seconds=1)], [finish()])
+    assert 1 <= time.monotonic() - started < 3 and texts(hands.script)[0][0].startswith("Waited 1 s.")
+
+
+def quick_worker(hands: HandsBench, chosen: str) -> None:
+    worker = Worker(client=lambda: hands.script, plain=lambda: False, model=lambda: chosen, meter=hands.meter, start_hand=lambda: hands.hand, quicker=model_for_steps)
+    hands.bench.services = replace(hands.bench.services, worker=worker)
+    hands.bench.toolbox = ToolBox(hands.bench.services)
+
+
+@pytest.mark.parametrize("chosen, used", [
+    ("claude-opus-5-6", "claude-sonnet-5-6"), ("claude-fable-5-2", "claude-sonnet-5-6"), ("claude-sonnet-5-6", "claude-sonnet-5-6"), ("claude-haiku-5-5", "claude-haiku-5-5")])
+def test_a_quicker_model_takes_the_steps(hands: HandsBench, chosen: str, used: str) -> None:
+    quick_worker(hands, chosen)
+    assert hands.do([call("look")], [finish()]).status == "done"
+    assert {request["model"] for request in hands.script.requests} == {used}
+
+
+def test_a_key_without_the_quicker_model_goes_on_with_the_chosen_one(hands: HandsBench) -> None:
+    asked: list[str] = []
+
+    class Picky(Script):
+        def call(self, request: Any, token: CancelToken, on_item: Any = None) -> Any:
+            asked.append(request.model)
+            if request.model != "claude-opus-5-6":
+                raise CallFailed(RuntimeError(), False, "no_model")
+            return super().call(request, token, on_item)
+
+    quick_worker(hands, "claude-opus-5-6")
+    hands.script = Picky([[call("look")], [finish()]])
+    assert hands.bench.run("use_app", app="WhatsApp", task="Do it.").status == "done"
+    assert asked == ["claude-sonnet-5-6", "claude-opus-5-6", "claude-opus-5-6"]
+
+
+@pytest.fixture
+def music(hands: HandsBench, monkeypatch: pytest.MonkeyPatch) -> HandsBench:
+    monkeypatch.setattr("jarvis.tools.registry.MODULES", (spotify,))
+    monkeypatch.setattr(spotify, "RESULT_SECONDS", 0.6)
+    monkeypatch.setattr(spotify, "STARTS_SECONDS", 0.3)
+    hands.bench.pc.apps = [AppEntry("Spotify", "spotify")]
+    now = {"on": False, "title": "", "artist": ""}
+    window = fake_window(app_window(1, "Spotify Free", "spotify"), control("button", "Play"), control("button", "Play White Pony by Deftones"))
+    hands.hand = FakeHand([window])
+    hands.hand.effects["Play Knife Prty by Deftones"] = lambda hand: now.update(on=True, title="Knife Prty", artist="Deftones")
+    hands.bench.services = replace(hands.bench.services, desk=SimpleNamespace(split_screen=None, playing=lambda: dict(now)), said=lambda: ["Play Knife Prty by Deftones on Spotify"])
+    hands.bench.toolbox = ToolBox(hands.bench.services)
+    return hands
+
+
+def test_a_song_is_played_without_claude(music: HandsBench) -> None:
+    results = [control("button", "Play Knife Prty (Live) by Deftones"), control("button", "Play Knife Prty by Deftones")]
+    threading.Timer(0.2, lambda: music.hand.open_windows[0].add(*results)).start()
+    outcome = music.bench.run("play_on_spotify", song="Knife Prty", artist="Deftones")
+    assert outcome.status == "done" and said(outcome).startswith("Spotify is playing it now.") and "Title: Knife Prty" in said(outcome)
+    assert music.bench.pc.calls[0] == ("open_in_windows", "spotify:search:Knife%20Prty%20Deftones")
+    assert music.hand.steps == [("press", "Play Knife Prty by Deftones")] and music.script.requests == [] and music.cards == []
+
+
+def test_a_song_that_isnt_found_is_left_to_use_app(music: HandsBench) -> None:
+    outcome = music.bench.run("play_on_spotify", song="Knife Prty", artist="Deftones")
+    assert (outcome.status, said(outcome)) == ("failed", spotify.NOT_FOUND) and music.hand.steps == []
+
+
+def test_what_really_plays_is_told(music: HandsBench) -> None:
+    music.hand.open_windows[0].add(control("button", "Play Knife Prty by Deftones"))
+    music.hand.effects.clear()
+    assert said(music.bench.run("play_on_spotify", song="Knife Prty", artist="Deftones")) == spotify.UNSURE
+    music.hand.open_windows[0].change("Play Knife Prty by Deftones", name="Pause Knife Prty by Deftones")
+    music.hand.is_ended = False
+    assert said(music.bench.run("play_on_spotify", song="Knife Prty", artist="Deftones")) == spotify.PLAYED_ALREADY

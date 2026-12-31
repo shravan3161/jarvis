@@ -775,7 +775,8 @@ function showChoices(event) {
   const isOther = event.topic !== chosen.topic || event.language !== chosen.language;
   chosen = event;
   showLook(event);
-  get("split-screen").checked = event.split_screen !== false;
+  showColour();
+  get("split-screen").checked = get("settings-split").checked = event.split_screen !== false;
   get("topic").textContent = TOPICS[event.topic];
   get("headlines").lang = event.language;
   if (isOther) showNoHeadlines("Getting the news");

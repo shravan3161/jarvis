@@ -194,7 +194,7 @@ def key(number: int, key: Literal["Enter", "Escape", "Tab", "Up", "Down", "Left"
 def scroll(number: int, to: Literal["up", "down", "left", "right"]) -> str:
     """Scroll a list, or with 0 the page, by about one screen. A part with nothing in it yet is brought into view."""
 def wait(seconds: int) -> str:
-    """Wait 1 to 10 seconds, for example while a page is loading, and get what has changed."""
+    """Wait up to this many seconds, 1 to 10, for example while a page is loading, and get what has changed. It ends as soon as something has."""
 def finish(done: bool, report: str) -> str:
     """End the task. report goes to Jarvis, who tells the owner."""
 ```

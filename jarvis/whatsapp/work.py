@@ -215,6 +215,7 @@ def _become_ready(there: WhatsAppPage, s: Services, is_for_number: bool) -> bool
         state = there.state()
         if state == "ready" or (state == "asks" and is_for_number and there.has_chats):
             log.event("whatsapp", state="signed in" if has_asked else "ready")
+            s.emit({"type": "whatsapp", "signed_in": True})
             if has_asked:
                 s.web.browser.window.step_back()
             return has_asked
@@ -228,6 +229,7 @@ def _become_ready(there: WhatsAppPage, s: Services, is_for_number: bool) -> bool
         if state in ("code", "old code") and not has_asked:
             has_asked, until = True, time.monotonic() + SIGN_IN_SECONDS
             log.event("whatsapp", state="needs the phone")
+            s.emit({"type": "whatsapp", "signed_in": False})
             s.web.browser.window.show()
             s.emit({"type": "hint", "text": SIGN_IN_HINT})
             s.tell(SIGN_IN)

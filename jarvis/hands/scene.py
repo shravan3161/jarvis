@@ -21,12 +21,15 @@ from jarvis.safety.orders import is_mentioned
 from jarvis.safety.untrusted import untrusted
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
+
     from jarvis.hands.link import AppWindow, Control, Hand, View
     from jarvis.hands.owner import Owner
     from jarvis.hands.view import Row
     from jarvis.tools.registry import Services
 
 FIND_SECONDS, FIND_EVERY = 5.0, 0.5
+WAIT_EVERY = 0.5
 # On a PC that is short of memory a browser takes 15 to 20 seconds to show a page that Jarvis has just opened.
 START_SECONDS, JUST_OPENED = 20.0, 60.0
 
@@ -127,8 +130,22 @@ class Scene:
 
     def news(self, *pauses: float) -> News:
         """Reads the window, after each of these pauses, until something in it has changed."""
+        return self._news(pauses or (0.0,))
+
+    def wait(self, seconds: float) -> News:
+        """The same, but looks again and again for so long. What has begun to change gets one more moment to finish."""
+        until = time.monotonic() + seconds
+
+        def pauses() -> Iterator[float]:
+            while (left := until - time.monotonic()) > 0:
+                yield min(WAIT_EVERY, left)
+
+        return self._news(pauses(), settles=True)
+
+    def _news(self, pauses: Iterable[float], settles: bool = False) -> News:
         before, said = self.view, []
-        for seconds in pauses or (0.0,):
+        shown, has_changed = NOTHING, False
+        for seconds in pauses:
             self.pause(seconds)
             said.append(self.read())
             if self.why_over:
@@ -136,8 +153,9 @@ class Scene:
             if self.view.window.handle != before.window.handle:
                 return News(_joined(*said), write_down(self.view))
             shown = changes(before, self.view)
-            if shown != NOTHING:
+            if shown != NOTHING and (has_changed or not settles):
                 break
+            has_changed = has_changed or shown != NOTHING
         if shown == NOTHING:
             return News(_joined(*said, NOTHING))
         is_dialog_new = _dialogs(self.controls) - _dialogs(usable(before))

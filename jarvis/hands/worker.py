@@ -34,6 +34,8 @@ EFFORT = "medium"
 KEEP_MINUTES = 5
 MOST_REPLIES = 40
 LONGEST_MINUTES = 5
+# The key can't use the quicker model. Then the owner's own one does the work.
+NOT_FOR_THIS_KEY = {"no_model", "forbidden"}
 
 FINISHED = "Finished in {app} after {steps}."
 NOT_FINISHED = "Not finished in {app}, after {steps}."
@@ -54,6 +56,10 @@ STAYS = (
 )
 
 
+class _NoSuchModel(Exception):
+    """The quicker model isn't there for this key."""
+
+
 class Worker:
     prompt = HANDS_PROMPT
     # In the log
@@ -67,15 +73,21 @@ class Worker:
         model: Callable[[], str],
         meter: Meter,
         start_hand: Callable[[], Hand],
+        quicker: Callable[[str], str] | None = None,
     ) -> None:
+        """quicker: gives the model for the steps, for the one that the owner has chosen."""
         self._client = client
         self._plain = plain
         self._model = model
         self._meter = meter
         self._start_hand = start_hand
+        self._quicker = quicker
 
-    def do(self, app: str, task: str, services: Services) -> str:
-        """Returns what the main conversation is told. Raises ToolFailed, Blocked, Declined or Cancelled."""
+    def do(self, app: str, task: str, services: Services, work: Callable[[Steps], str] | None = None) -> str:
+        """Returns what the main conversation is told. Raises ToolFailed, Blocked, Declined or Cancelled.
+
+        work: takes the steps itself, for a task that needs no Claude. The rules and the owner's say are the same.
+        """
         token = services.token
         token.check()
         try:
@@ -85,7 +97,7 @@ class Worker:
         unregister = token.on_cancel(hand.end)
         steps = self._steps(hand, services, app, task)
         try:
-            return self._work(steps, services)
+            return work(steps) if work else self._work(steps, services)
         except HandProblem as problem:
             # Stop has ended the helper, and then this is no problem.
             token.check()
@@ -114,12 +126,18 @@ class Worker:
 
     def _work(self, steps: Steps, services: Services) -> str:
         messages = [_message("user", [{"type": "text", "text": steps.start()}])]
-        request = self._request(steps.schemas)
+        request, own_model = self._request(steps.schemas), self._model()
         for _ in range(MOST_REPLIES):
             if steps.seconds > LONGEST_MINUTES * 60:
                 raise ToolFailed(_told(steps, AT_LIMIT, limit=f"{LONGEST_MINUTES} minutes"))
             steps.end_turn()
-            reply = self._ask(replace(request, messages=list(messages)), steps, services)
+            request = replace(request, messages=list(messages))
+            try:
+                reply = self._ask(request, steps, services)
+            except _NoSuchModel:
+                self._quicker = None
+                request = replace(request, model=own_model)
+                reply = self._ask(request, steps, services)
             content = [block for block in replayable(reply.content) if not is_blank(block)]
             calls = tool_calls(content)
             if reply.stop_reason == "end_turn":
@@ -134,7 +152,7 @@ class Worker:
 
     def _request(self, tools: list[dict[str, Any]]) -> Request:
         return Request(
-            model=self._model(),
+            model=self._quicker(self._model()) if self._quicker else self._model(),
             effort=EFFORT,
             system=self.prompt,
             messages=[],
@@ -148,6 +166,8 @@ class Worker:
         try:
             reply = self._client().call(request, services.token)
         except CallFailed as failed:
+            if self._quicker and failed.code in NOT_FOR_THIS_KEY and request.model != self._model():
+                raise _NoSuchModel from failed
             found = problem_from(failed, first_call=False, model=request.model)
             # Some texts say that the conversation starts afresh. That would be the main one, which goes on.
             text = CANT_GO_ON if found.new_conversation else found.text

@@ -117,7 +117,7 @@ class Mind(Protocol):
     def close(self) -> None: ...
 
 
-# These two are the only places that say whose model it is.
+# These are the only places that say whose model it is.
 
 
 def connect(key: str, base_url: str) -> Mind:
@@ -131,6 +131,13 @@ def quick_model() -> str:
     from jarvis.brain.claude import prices
 
     return prices.QUICK
+
+
+def model_for_steps(chosen: str) -> str:
+    """The model for the many small steps in other apps, when the owner has chosen this one for everything."""
+    from jarvis.brain.claude import prices
+
+    return prices.for_steps(chosen)
 
 
 def cost_of(model: str, usage: dict[str, Any]) -> float:

@@ -180,7 +180,7 @@ class Hands:
         window = self._desk.describe(handle)
         desk.show(handle)
         in_browser = window.program in BROWSERS
-        root = self._look(handle, needs_page=in_browser or self._page is not None)
+        root = self._look(handle, needs_page=in_browser or self._page is not None, in_browser=in_browser)
         box = message_box_of(root) if in_browser else None
         self._page = None if box else _page_of(root, window.title)
         if not box:
@@ -198,7 +198,7 @@ class Hands:
         window = replace(window, root_name=_root_name(root))
         return View(window, self._title, self._address, tuple(controls), chooses_file=self._reader.chooses_file)
 
-    def _look(self, handle: int, needs_page: bool) -> Node:
+    def _look(self, handle: int, needs_page: bool, in_browser: bool) -> Node:
         if not needs_page:
             return self._look_for_names(handle) if self._is_first_look else self._read(handle)
         is_in_front = False
@@ -207,6 +207,9 @@ class Hands:
             root = self._read(handle)
             page = _page_of(root, desk.title_of(handle))
             if (page and page.get("ValueValue") not in NO_PAGE_YET) or (self._address and message_box_of(root)):
+                return root
+            if page and page.children() and not in_browser and self._address in NO_PAGE_YET:
+                # Some apps, such as Spotify, are a page that never has an address. There is nothing to wait for.
                 return root
             if time.monotonic() > until:
                 if is_in_front:

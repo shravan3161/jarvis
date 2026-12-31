@@ -37,6 +37,7 @@ from jarvis.tools import (
     sites,
     skills,
     speaking_up,
+    spotify,
     startup,
     system,
     talks,
@@ -89,7 +90,7 @@ ONLY_LOOK = {
 LAST_WORDS_SECONDS = 0.3
 
 MODULES: tuple[ModuleType, ...] = (
-    apps, use_app, browsing, whatsapp, system, around, startup, speaking_up, files, writing, documents, drawing, moving,
+    apps, use_app, browsing, whatsapp, system, spotify, around, startup, speaking_up, files, writing, documents, drawing, moving,
     media, senses, code, notes, talks, sites, skills,
 )
 
@@ -376,6 +377,7 @@ LABELS: dict[str, tuple[str, Callable[[Services, Any], str]]] = {
     "volume": ("Sound volume", _level),
     "brightness": ("Screen brightness", _level),
     "media_key": ("Media control", _text_of("action")),
+    "play_on_spotify": ("Playing on Spotify", _text_of("song")),
     "lock_screen": ("Locking the PC", _nothing),
     "power": ("Power", _power),
     "weather": ("Checking the weather", _text_of("place")),

@@ -37,7 +37,9 @@ class KeyPanel:
         use: Callable[[str], None],
         after: Callable[[], None] = lambda: None,
         connect: Callable[[str, str], Mind] = connect,
+        may_close: Callable[[], bool] = lambda: False,
     ) -> None:
+        """may_close: there is a key that works, so the owner can also leave the panel without a new one."""
         self.is_open = False
         self._paths = env.paths
         self._base_url = env.base_url
@@ -46,6 +48,7 @@ class KeyPanel:
         self._use = use
         self._after = after
         self._connect = connect
+        self._may_close = may_close
         self._token = CancelToken()
         self._lock = threading.Lock()
         self._is_checking = False
@@ -54,6 +57,12 @@ class KeyPanel:
     def open(self) -> None:
         """Shows the panel, with what it said last."""
         self._show(self._message, self._kind)
+
+    def close(self) -> None:
+        """The owner keeps the key they have. A key that is being checked closes the panel itself."""
+        with self._lock:
+            if self.is_open and not self._is_checking and self._may_close():
+                self._close()
 
     def refuse(self) -> None:
         """Claude has turned down the key that worked until now."""
@@ -130,7 +139,7 @@ class KeyPanel:
     def _show(self, message: str, kind: str) -> None:
         self.is_open = True
         self._message, self._kind = message, kind
-        self._emit({"type": "key_panel", "open": True, "message": message, "kind": kind})
+        self._emit({"type": "key_panel", "open": True, "message": message, "kind": kind, "can_close": self._may_close()})
 
     def _close(self) -> None:
         self.is_open = False

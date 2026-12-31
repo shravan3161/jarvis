@@ -65,6 +65,9 @@ class FakePc:
     def open_url(self, url: str) -> None:
         self.calls.append(("open_url", url))
 
+    def open_in_windows(self, address: str) -> None:
+        self.calls.append(("open_in_windows", address))
+
     def open_path(self, path: Path) -> None:
         self.calls.append(("open_path", str(path)))
 

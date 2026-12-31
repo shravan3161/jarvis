@@ -69,6 +69,8 @@ KNOWN = {
 }
 # What answers greetings and short questions when the owner has chosen "Auto"
 QUICK = "claude-haiku-5-5"
+# What takes the steps in other apps. It also sends messages there, so the cheapest one isn't good enough.
+STEPS = "claude-sonnet-5-6"
 UNKNOWN = Known(OPUS_5_6, about="New. Jarvis hasn't been tried with it yet, so test it first.")
 LARGE = 100_000
 WEB_SEARCH = 0.01
@@ -81,6 +83,11 @@ SIMPLE = {"cache_read_input_tokens": 35_000, "cache_creation_input_tokens": 400,
 
 def known(model: str) -> Known:
     return KNOWN.get(model, UNKNOWN)
+
+
+def for_steps(chosen: str) -> str:
+    """STEPS, unless the owner has chosen one that is as cheap or cheaper."""
+    return STEPS if known(chosen).price.output > known(STEPS).price.output else chosen
 
 
 def cost_of(model: str, usage: dict[str, Any]) -> float:

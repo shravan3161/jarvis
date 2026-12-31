@@ -137,6 +137,12 @@ class VoiceService:
         return is_ready and has_voice
 
     @property
+    def is_speaking_well(self) -> bool:
+        """As can_speak, but only looks, and starts nothing."""
+        with self._lock:
+            return self._is_ready("speak") and bool(self._voice.id)
+
+    @property
     def can_hear(self) -> bool:
         with self._lock:
             return self._is_ready("hear")

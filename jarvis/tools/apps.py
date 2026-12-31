@@ -128,14 +128,14 @@ def tools(s: Services) -> list[Any]:
         s.token.check()
         app = found[0]
         if windows := windows_of_app(app.name, s.pc.windows()):
-            return f"{app.name} was already open{_show(s, app.name, windows[0], 0, ' — ')}"
+            return f"{app.name} was already open{show(s, app.name, windows[0], 0, ' — ')}"
         s.pc.open_app(app)
         s.apps.opened_at = time.monotonic()
-        window = _new_window(s, app.name)
+        window = new_window(s, app.name)
         if window is None:
             return f"Started {app.name}, but its window hasn't appeared yet."
         # The first one may only be a picture that the app shows while it starts.
-        return f"Opened {app.name}{_show(s, app.name, window, OPENING_SECONDS, ' and ')}"
+        return f"Opened {app.name}{show(s, app.name, window, OPENING_SECONDS, ' and ')}"
 
     @tool
     def close_app(name: str) -> str:
@@ -262,7 +262,7 @@ def _draft_card(draft: Draft, ruling: Ruling, level: Level) -> Card:
     )
 
 
-def _show(s: Services, name: str, window: WindowInfo, seconds: float, joint: str) -> str:
+def show(s: Services, name: str, window: WindowInfo, seconds: float, joint: str) -> str:
     """Puts it beside Jarvis if the owner wants that, and in front. Gives back the end of the sentence that says so."""
     share = s.desk.split_screen if s.desk else None
     beside = wait_beside(name, s.pc, share, s.token, time.monotonic() + seconds) if share else None
@@ -274,7 +274,7 @@ def _show(s: Services, name: str, window: WindowInfo, seconds: float, joint: str
     return f"{joint}{'put it beside Jarvis, so both can be seen' if beside else 'brought it to the front'}."
 
 
-def _new_window(s: Services, name: str) -> WindowInfo | None:
+def new_window(s: Services, name: str) -> WindowInfo | None:
     """Waits for the window of an app that has just been started."""
     until = time.monotonic() + OPENING_SECONDS
     while True:
