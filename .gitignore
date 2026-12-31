@@ -1,6 +1,8 @@
 # Keys. Never commit these.
 .env
 .env.*
+# Only the names, without any key
+!.env.example
 
 # The owner's own data: settings, memory, reminders, logs, backups
 /data/

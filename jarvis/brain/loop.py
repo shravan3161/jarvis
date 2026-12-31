@@ -26,11 +26,13 @@ from jarvis.brain.turn import Steps, Turn
 from jarvis.cancel import Cancelled, CancelToken
 from jarvis.language import chosen_language, language_now, language_of
 from jarvis.lines import DONE, STEP_LIMIT, Line
+from jarvis.perf import NO_MODEL, ToolTimes, write_turn
 from jarvis.safety.urls import host_of
 from jarvis.settings import model_name
 
 if TYPE_CHECKING:
     from datetime import datetime
+    from pathlib import Path
 
     from jarvis.attachments import Attachment
     from jarvis.brain.cost import Meter
@@ -166,6 +168,7 @@ class _Request:
     pauses: int = 0
     replies: list[Reply] = field(default_factory=list)
     actions: list[Action] = field(default_factory=list)
+    times: ToolTimes = field(default_factory=ToolTimes)
     # The part of a reply that has arrived so far, as blocks.
     received: list[dict[str, Any]] = field(default_factory=list)
 
@@ -189,9 +192,12 @@ class Brain:
         on_stopped: Callable[[], None] = lambda: None,
         language: LastLanguage | None = None,
         at_once: AtOnce | None = None,
+        perf_file: Path | None = None,
     ) -> None:
-        """language: None if the owner has chosen English for good. at_once: None if Claude is to do everything."""
+        """language: None if the owner has chosen English for good. at_once: None if Claude is to do everything.
+        perf_file: where the time and the cost of each request go. None: nowhere."""
         self.plain = False
+        self._perf_file = perf_file
         self._at_once = at_once
         # The one of the running request. A new choice counts from the next one on.
         self.model = choice.model
@@ -351,7 +357,7 @@ class Brain:
         self._talk, self._begins_with = None, begins_with
 
     def _handle(self, request: _Request) -> None:
-        started = time.monotonic()
+        started, cost_before = time.monotonic(), self._meter.total
         ended: Ended = "problem"
         self._answers_a_question, self.has_asked = self.has_asked, False
         try:
@@ -368,7 +374,24 @@ class Brain:
             log.event("request", spoken=request.spoken, ended=ended, calls=request.calls, seconds=seconds)
             if request.planned:
                 request.planned.on_end(ended, not request.replies)
+            dollars = self._meter.total - cost_before
             self._on_finished(request.spoken, ended)
+            self._write_times(request, ended, seconds, dollars)
+
+    def _write_times(self, request: _Request, ended: Ended, seconds: float, dollars: float) -> None:
+        # One that was stopped while it still waited has taken no time and cost nothing.
+        if not self._perf_file or (ended == "stopped" and not request.calls and not request.times.all()):
+            return
+        write_turn(
+            self._perf_file,
+            at=self._now(),
+            model=self.model if request.calls else NO_MODEL,
+            seconds=seconds,
+            times=request.times,
+            known=[tool["name"] for tool in self._toolbox.schemas()] if self._toolbox else [],
+            dollars=dollars,
+            ended=ended,
+        )
 
     def _answer(self, request: _Request) -> Ended:
         if request.token.is_set:
@@ -454,7 +477,9 @@ class Brain:
         """False: it hasn't worked as it should, and Claude has to look after it."""
         call = {"id": f"own-{next(self._numbers)}", "name": command.tool, "input": command.given}
         self._steps.start(call["id"], *self._toolbox.label(call["name"], call["input"]))
+        request.times.start(call["id"], call["name"])
         outcome = self._toolbox.run(call, request.token)
+        request.times.end(call["id"], outcome.status == "done")
         self._steps.end(call["id"], STEP_STATUS.get(outcome.status, outcome.status))
         result = visible_text(outcome.content)
         if outcome.status == "stopped" or (outcome.status == "done" and result.startswith(command.only_if)):
@@ -600,6 +625,7 @@ class Brain:
             if kind == "fallback":
                 # Another model carries on, and what the first one had begun is lost.
                 self._steps.end_all("stopped")
+                request.times.all()
         elif isinstance(item, BlockEnd):
             if kind == "thinking":
                 note = (item.block.get("thinking") or "").strip()
@@ -607,8 +633,10 @@ class Brain:
                     self._turn.add_note(note)
             elif kind == "server_tool_use":
                 self._steps.start(item.block["id"], *self._label_server_tool(item.block))
+                request.times.start(item.block["id"], item.block["name"])
             elif kind.endswith("_tool_result"):
                 self._steps.end(item.block["tool_use_id"], "failed" if _holds_error(item.block) else "done")
+                request.times.end(item.block["tool_use_id"], not _holds_error(item.block))
 
     def _label_server_tool(self, block: dict[str, Any]) -> tuple[str, str]:
         if block["name"] in SEARCH_TOOLS:
@@ -677,7 +705,9 @@ class Brain:
                     results[call["id"]] = _result(call, _not_run(why_not))
                     continue
                 self._steps.start(call["id"], label, detail)
+                request.times.start(call["id"], call["name"])
                 outcome = self._toolbox.run(call, request.token)
+                request.times.end(call["id"], outcome.status == "done")
                 self._steps.end(call["id"], STEP_STATUS.get(outcome.status, outcome.status))
                 results[call["id"]] = _result(call, _content_of(outcome))
                 if outcome.status == "done":

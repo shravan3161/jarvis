@@ -1231,7 +1231,7 @@ def music(hands: HandsBench, monkeypatch: pytest.MonkeyPatch) -> HandsBench:
     window = fake_window(app_window(1, "Spotify Free", "spotify"), control("button", "Play"), control("button", "Play White Pony by Deftones"))
     hands.hand = FakeHand([window])
     hands.hand.effects["Play Knife Prty by Deftones"] = lambda hand: now.update(on=True, title="Knife Prty", artist="Deftones")
-    hands.bench.services = replace(hands.bench.services, desk=SimpleNamespace(split_screen=None, playing=lambda: dict(now)), said=lambda: ["Play Knife Prty by Deftones on Spotify"])
+    hands.bench.services = replace(hands.bench.services, desk=SimpleNamespace(split_screen=None, split_screen_again=None, playing=lambda: dict(now)), said=lambda: ["Play Knife Prty by Deftones on Spotify"])
     hands.bench.toolbox = ToolBox(hands.bench.services)
     return hands
 

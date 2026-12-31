@@ -35,10 +35,11 @@ LOOK_EVERY = 0.12
 STEADY, STEADY_IN_ANOTHER_SIZE = 3, 6
 CLOSE_ENOUGH = 2
 
-GWL_STYLE = -16
+GWL_STYLE, GWL_EXSTYLE = -16, -20
+WS_EX_TOPMOST = 0x8
 WS_THICKFRAME, WS_CAPTION = 0x40000, 0xC00000
 SW_SHOWNORMAL = 1
-SWP_NOSIZE, SWP_ASYNCWINDOWPOS = 0x1, 0x4000
+SWP_NOSIZE, SWP_NOMOVE, SWP_ASYNCWINDOWPOS = 0x1, 0x2, 0x4000
 HWND_NOTOPMOST = -2
 
 _WINDOW, _INT, _BOOL = wintypes.HWND, ctypes.c_int, wintypes.BOOL
@@ -69,6 +70,8 @@ def put_beside(window: int, jarvis: int) -> Area | None:
         latest = right - NARROWEST * dpi // NORMAL_DPI
         middle = min(left + round((right - left) * SHARE), latest)
         end = _move(window, (left, top, middle, bottom), has_edges)
+        if end is not None:
+            _raise(window)
         # Some apps can't be as narrow as that.
         return None if end is None else (max(middle, min(end, latest)), top, right, bottom)
 
@@ -113,6 +116,14 @@ def _ask_to_move(window: int, seen: Area, wanted: Area, may_size: bool) -> None:
     left, top, right, bottom = (to + side - at for to, side, at in zip(wanted, sides, seen, strict=True))
     flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | (0 if may_size else SWP_NOSIZE)
     _user.SetWindowPos(window, None, left, top, right - left, bottom - top, flags)
+
+
+def _raise(window: int) -> None:
+    """In front of the others, but not for good, and the keyboard stays where it is. One that is always on top stays so."""
+    if _user.GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOPMOST:
+        return
+    for place_in_row in (HWND_TOPMOST, HWND_NOTOPMOST):
+        _user.SetWindowPos(window, place_in_row, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS)
 
 
 def _is_near(one: tuple[int, ...], other: tuple[int, ...]) -> bool:

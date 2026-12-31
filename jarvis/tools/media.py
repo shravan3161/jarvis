@@ -24,6 +24,7 @@ from jarvis.media.video import Part, Wishes, plan
 from jarvis.pc.child import work_folder
 from jarvis.safety.files import judge_make, judge_open, judge_read, resolve
 from jarvis.safety.levels import ALLOWED, Level
+from jarvis.tools.apps import open_path
 from jarvis.tools.paths import check_again, explaining, must_be_file, must_exist, not_blocked, size_text
 
 if TYPE_CHECKING:
@@ -383,7 +384,7 @@ def show(s: Services, file: Path) -> bool:
     """Opens it for the owner with the program they use for such files."""
     if judge_open(resolve(str(file), s.paths), s.paths).level != Level.ALLOW:
         return False
-    s.pc.open_path(file)
+    open_path(s, file)
     return True
 
 

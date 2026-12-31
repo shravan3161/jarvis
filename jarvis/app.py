@@ -63,10 +63,12 @@ from jarvis.modelchoice import ModelChoice
 from jarvis.modelpanel import ModelPanel
 from jarvis.packkeeper import PackKeeper
 from jarvis.pc.base import PcProblem
+from jarvis.pc.beside import has_tabs
 from jarvis.pc.child import child_environment
 from jarvis.pc.dry_run import DryRunPc
 from jarvis.pc.engaged import is_engaged, is_locked
 from jarvis.pc.windows import WindowsPc
+from jarvis.perf import perf_file
 from jarvis.plans import Plans, about_the_job
 from jarvis.power import PowerCountdown
 from jarvis.presence import Presence
@@ -302,6 +304,7 @@ class App:
             on_stopped=self._speaker.hush,
             language=self._language,
             at_once=AtOnce(self._find_app, now, self._says_sir) if at_once else None,
+            perf_file=perf_file(paths),
         )
         self._herald = Herald(
             paths.data / "herald.json",
@@ -386,7 +389,7 @@ class App:
         """For the window of the program, which makes those of Jarvis's own browser too. Before anything loads."""
         downloads = Downloads(self._paths.downloads)
         windows = [make(name, downloads) for name in ("work", "stage")]
-        self._browser = Browser(*windows, downloads, otherwise=OwnersBrowser(self._pc))
+        self._browser = Browser(*windows, downloads, otherwise=OwnersBrowser(self._open))
         return windows
 
     # Starting and stopping
@@ -1033,8 +1036,14 @@ class App:
         self._talks_panel.close()
 
     def _open(self, address: str) -> None:
-        try:
+        def open_it() -> None:
             run_blocking(lambda: self._pc.open_url(address), CancelToken(), "open-link")
+
+        try:
+            if isinstance(self._desk, Desk):
+                self._desk.open_beside(open_it, has_tabs)
+            else:
+                open_it()
         except PcProblem as failed:
             self._hint(str(failed))
 

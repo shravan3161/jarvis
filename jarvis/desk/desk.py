@@ -28,17 +28,29 @@ from jarvis.desk.usb import plugged_in
 from jarvis.desk.web import WebProblem
 from jarvis.errands import Errands
 from jarvis.pc.base import PcProblem
+from jarvis.pc.beside import (
+    AGAIN_SECONDS,
+    OPENING_SECONDS,
+    is_of_windows,
+    of_app,
+    opened_since,
+    present_beside_jarvis,
+    shows_file,
+    windows_of_app,
+)
 from jarvis.plans import MOST_PLANS
 from jarvis.power import SECONDS
 from jarvis.safety.approvals import ANSWER_FIRST, make_card
 from jarvis.safety.levels import Level
 from jarvis.safety.urls import judge_url
 from jarvis.store import SaveError
-from jarvis.tools.beside import AGAIN_SECONDS, OPENING_SECONDS, wait_beside, windows_of_app
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from jarvis.events import Event
     from jarvis.pc.base import AppEntry, Pc, WindowInfo
+    from jarvis.pc.beside import Find, Share
     from jarvis.paths import Paths
     from jarvis.power import PowerCountdown
     from jarvis.plans import PlannedJob, Plans
@@ -159,6 +171,8 @@ class Desk:
         self.close_window: Callable[[], None] = lambda: None
         # Puts the window with this handle beside Jarvis, and says whether that has worked.
         self.share_screen: Callable[[int], bool] | None = None
+        # The window that was put there last, and when. And when the owner has last changed how large Jarvis is.
+        self._beside, self._beside_at, self._sized_at = 0, 0.0, float("-inf")
         self._paths = paths
         self._pc = pc
         self._apps = apps
@@ -234,9 +248,31 @@ class Desk:
         return self._choices.now.full_screen
 
     @property
-    def split_screen(self) -> Callable[[int], bool] | None:
-        """share_screen, if there is a window and the owner wants it. A trial moves nothing."""
-        return self.share_screen if self._choices.now.split_screen and not self._is_trial else None
+    def split_screen(self) -> Share | None:
+        """Puts a window beside Jarvis, if there is a window and the owner wants it. A trial moves nothing. Ask for it before
+        something is opened: if the owner makes Jarvis large after that, it stays large."""
+        share, began = self.share_screen, time.monotonic()
+        if share is None or not self._choices.now.split_screen or self._is_trial:
+            return None
+
+        def put(window: int) -> bool | None:
+            if self._sized_at > began:
+                return None
+            if not share(window):
+                return False
+            self._beside, self._beside_at = window, time.monotonic()
+            return True
+
+        return put
+
+    @property
+    def split_screen_again(self) -> Share | None:
+        """For a window that was open before. If the owner has made Jarvis large while just that one stood there, they don't
+        want it beside Jarvis."""
+        share = self.split_screen
+        if share is None:
+            return None
+        return lambda window: None if window == self._beside and self._sized_at > self._beside_at else share(window)
 
     @property
     def look_stays(self) -> bool:
@@ -298,11 +334,11 @@ class Desk:
             case ("favourite", str(app_id), bool(on)):
                 return lambda: self._choose_favourite(app_id, on)
             case ("folder", str(name)) if name in FOLDERS:
-                return lambda: self._pc.open_path(getattr(self._paths, name))
+                return lambda: self._open_path(getattr(self._paths, name))
             case ("windows_page", str(name)) if name in WINDOWS_PAGES:
-                return lambda: self._pc.open_in_windows(WINDOWS_PAGES[name])
+                return lambda: self._open_in_windows(WINDOWS_PAGES[name])
             case ("drive", str(drive)) if re.fullmatch("[A-Z]:", drive):
-                return lambda: self._pc.open_in_windows(f"{drive}\\")
+                return lambda: self._open_in_windows(f"{drive}\\")
             case ("volume", percent) if _is_number(percent, 100):
                 return lambda: self._set_volume(percent)
             case ("mute", bool(on)):
@@ -324,7 +360,7 @@ class Desk:
             case ("empty_bin",):
                 return self._ask_to_empty_bin
             case ("usb",):
-                return lambda: self._pc.open_in_windows(USB_PAGE)
+                return lambda: self._open_in_windows(USB_PAGE)
             case ("programs", bool(on)):
                 return lambda: self._watch_programs(on)
             case ("close_program", str(program)):
@@ -360,7 +396,7 @@ class Desk:
             case ("picture", "open"):
                 return self._open_picture
             case ("picture", "folder"):
-                return lambda: self._pc.open_path(self._paths.pictures)
+                return lambda: self._open_path(self._paths.pictures)
             case ("note", str(text)) if len(text) <= LONGEST:
                 self._typed.append(text)
                 return self._keep_note
@@ -658,6 +694,7 @@ class Desk:
 
     def show_full_screen(self, on: bool | None = None) -> bool:
         """Without on it changes to the other one. Gives back what it is now, which only the window knows for sure."""
+        self._sized_at = time.monotonic()
         is_on = self.turn_full_screen(on)
         self._choices.change(full_screen=is_on)
         return is_on
@@ -718,10 +755,10 @@ class Desk:
     def _open_picture(self) -> None:
         path = self._frame.path
         if path and path.suffix.lower() in ENDINGS:
-            self._pc.open_path(path)
+            self._open_path(path)
         elif path:
             # Windows' own copy of the wallpaper has a name that no app knows.
-            self._pc.open_in_windows(WALLPAPER_PAGE)
+            self._open_in_windows(WALLPAPER_PAGE)
 
     def _see(self, on: bool) -> None:
         self._is_seen = on
@@ -735,19 +772,42 @@ class Desk:
         if not found:
             raise PcProblem(NO_SUCH_APP)
         app, share = found[0], self.split_screen
-        before = windows_of_app(app.name, self._pc.windows()) if share else []
+        before = {window.handle for window in windows_of_app(app.name, self._pc.windows())} if share else set()
         self._pc.open_app(app)
         self._hint(f"Opening {app.name}.")
-        if share:
-            # Its window takes a moment, and other clicks mustn't wait for it.
-            self._slow.do(lambda: self._try(lambda: self._put_beside(app.name, share, before)))
-
-    def _put_beside(self, name: str, share: Callable[[int], bool], before: list[WindowInfo]) -> None:
         # An app that is open already may get a second window, or only show the one it has.
-        until = time.monotonic() + (AGAIN_SECONDS if before else OPENING_SECONDS)
-        with suppress(Cancelled):
-            if window := wait_beside(name, self._pc, share, self._token, until, {window.handle for window in before}):
-                self._pc.bring_to_front(window.handle)
+        self._present(share, of_app(app.name, before), AGAIN_SECONDS if before else OPENING_SECONDS)
+
+    def open_beside(self, open_it: Callable[[], None], is_it: Callable[[WindowInfo], bool]) -> None:
+        """Opens something of which the window is known by is_it, and puts it beside Jarvis as soon as it is there."""
+        share = self.split_screen
+        before = self._pc.windows() if share else []
+        open_it()
+        seconds = AGAIN_SECONDS if any(is_it(window) for window in before) else OPENING_SECONDS
+        self._present(share, opened_since(before, is_it), seconds)
+
+    def show_beside(self, window: int) -> None:
+        """For a window of Jarvis's own, such as its browser, which has come to the front by itself."""
+        if share := self.split_screen_again:
+            self._slow.do(lambda: share(window) and None)
+
+    def _open_path(self, path: Path) -> None:
+        self.open_beside(lambda: self._pc.open_path(path), shows_file(path))
+
+    def _open_in_windows(self, address: str) -> None:
+        self.open_beside(lambda: self._pc.open_in_windows(address), is_of_windows)
+
+    def _present(self, share: Share | None, find: Find, seconds: float) -> None:
+        """A window takes a moment, and other clicks mustn't wait for it."""
+        if not share:
+            return
+        token = self._token
+
+        def present() -> None:
+            with suppress(Cancelled):
+                present_beside_jarvis(self._pc, share, token, find, seconds)
+
+        self._slow.do(lambda: self._try(present))
 
     def _favourites(self) -> list[AppEntry]:
         """Those that are installed. None before the list of apps is there."""

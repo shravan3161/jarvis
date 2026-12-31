@@ -37,7 +37,7 @@ GROUPS = {          # in this order, because the pack that the second one makes 
     "skills": ["test_skills.py", "test_guard.py"],
     "start": ["test_startup.py", "test_rest.py"],
     "page": ["test_page.py", "test_page_use.py", "test_page_voice.py", "test_hindi_page.py", "test_ring.py", "test_page_yes.py", "test_page_more.py"],
-    "desk": ["test_desk.py", "test_desk_look.py", "test_around.py", "test_desk_page.py", "test_settings_panel.py"],
+    "desk": ["test_desk.py", "test_desk_look.py", "test_around.py", "test_desk_page.py", "test_settings_panel.py", "test_beside.py"],
     "hands": ["test_hands_loop.py", "test_hands_doing.py", "test_hands_ways.py", "test_hands_keyboard.py"],
     "tools": ["test_tools.py", "test_ordered.py", "test_reading.py", "test_files.py", "test_documents.py", "test_secrets.py", "test_child.py", "test_com.py"],
     "app": ["test_app_code.py", "test_app_files.py", "test_app_install.py", "test_app_looks.py", "test_app_page.py", "test_app_talk.py"],

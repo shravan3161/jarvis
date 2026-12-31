@@ -150,10 +150,11 @@ class BrowserWindow:
         downloads: Downloads,
         open_elsewhere: Callable[[str], None],
         is_hidden: bool = False,
+        beside: Callable[[int], None] = lambda handle: None,
     ) -> None:
         """post: runs something soon on the thread of the windows. folder: holds who is signed in, for all windows
         together. name: under which this one remembers its place. open_elsewhere: opens a page in the owner's browser,
-        and returns at once.
+        and returns at once. beside: puts the window with this handle beside Jarvis when the owner is to see it.
         """
         self._post = post
         self._folder = folder
@@ -161,6 +162,7 @@ class BrowserWindow:
         self._downloads = downloads
         self._open_elsewhere = open_elsewhere
         self._is_hidden = is_hidden
+        self._beside = beside
         self._making = threading.Lock()
         self._form: Any = None
         self._view: Any = None
@@ -205,6 +207,7 @@ class BrowserWindow:
         """Brings it to the front, without taking the keyboard from what the owner is typing in."""
         if self.is_open and not self._is_hidden:
             self._post(self._come_to_front)
+            self._beside(self.handle)
 
     def step_back(self) -> None:
         """The owner has done their part in it, so it goes behind all others again."""

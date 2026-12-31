@@ -177,7 +177,15 @@ class _Window:
     def _make_own_browser(self, name: str, downloads: Downloads) -> BrowserWindow:
         """A window that Jarvis works in by itself, or shows something in. It opens when it is needed."""
         folder = self._env.paths.data / "browser"
-        return BrowserWindow(self._post, folder, name, downloads, self._app.open_link, is_hidden=self._env.hidden)
+        return BrowserWindow(
+            self._post,
+            folder,
+            name,
+            downloads,
+            self._app.open_link,
+            is_hidden=self._env.hidden,
+            beside=self._app.desk.show_beside,
+        )
 
     def _post(self, do: Callable[[], None]) -> None:
         """Runs it soon on the window's own thread."""

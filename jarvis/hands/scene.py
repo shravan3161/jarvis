@@ -16,6 +16,7 @@ from jarvis.hands.owner import LOOKING, ORDERED
 from jarvis.hands.rules import BROWSERS, CHOOSING_FILE, judge_address, judge_window, names_of, site_of
 from jarvis.hands.view import NOTHING, changes, readable_title, rows_of, usable, write_down
 from jarvis.matching import matching_windows, programs_of
+from jarvis.pc.beside import present_beside_jarvis, with_handle
 from jarvis.safety.levels import ALLOWED, Level, Ruling, strictest
 from jarvis.safety.orders import is_mentioned
 from jarvis.safety.untrusted import untrusted
@@ -89,6 +90,7 @@ class Scene:
         if window.program == STORE_FRAME:
             raise ToolFailed(NO_PROGRAM)
         _raise_if_blocked(judge_window(window))
+        self._put_beside(window.handle)
         view = self._hand.read()
         if view is None:
             raise HandProblem("closed")
@@ -99,6 +101,12 @@ class Scene:
         if beside and window.program not in BROWSERS:
             text = f"{OTHER_WINDOWS.format(titles='; '.join(beside))}\n\n{text}"
         return untrusted(self.app, text)
+
+    def _put_beside(self, handle: int) -> None:
+        """Before it is read, because a window in another size shows other things. The keyboard stays where the owner has it."""
+        share = self._s.desk.split_screen_again if self._s.desk else None
+        if share:
+            present_beside_jarvis(self._s.pc, share, self._s.token, with_handle(handle), 0, takes_keyboard=False)
 
     def control(self, number: int, way: str = "") -> Control:
         """The control with this number, if it can be used in this way. Raises StepFailed."""

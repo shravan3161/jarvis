@@ -12,8 +12,9 @@ from jarvis.brain.tool import tool
 from jarvis.cancel import Cancelled
 from jarvis.errors import ToolFailed
 from jarvis.matching import plain
+from jarvis.pc.beside import OPENING_SECONDS, of_app, present_beside_jarvis
 from jarvis.safety.untrusted import untrusted
-from jarvis.tools.apps import new_window, show
+from jarvis.tools.apps import share_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -60,12 +61,11 @@ def tools(s: Services) -> list[Any]:
             raise ToolFailed(NOT_THERE)
         link = f"spotify:search:{quote(f'{song} {artist}'.strip(), safe='')}"
         s.token.check()
+        share = share_of(s)
         s.pc.open_in_windows(link)
         s.apps.opened_at = time.monotonic()
-        window = new_window(s, APP)
-        if window is None:
+        if present_beside_jarvis(s.pc, share, s.token, of_app(APP), OPENING_SECONDS).how == "missing":
             raise ToolFailed(NO_WINDOW)
-        show(s, APP, window, 0, "")
         if s.worker is None:
             raise ToolFailed(NO_HANDS)
 

@@ -20,6 +20,16 @@ from jarvis.matching import (
     windows_with_title,
 )
 from jarvis.pc.base import PcProblem
+from jarvis.pc.beside import (
+    LOOK_EVERY,
+    OPENING_SECONDS,
+    has_tabs,
+    of_app,
+    open_beside_jarvis,
+    present_beside_jarvis,
+    shows_file,
+    windows_of_app,
+)
 from jarvis.safety.approvals import Block, make_card
 from jarvis.safety.files import WEB_PAGES, ending, judge_open, resolve
 from jarvis.safety.levels import ALLOWED
@@ -36,12 +46,15 @@ from jarvis.safety.urls import (
     sent_along,
     values_in,
 )
-from jarvis.tools.beside import LOOK_EVERY, OPENING_SECONDS, has_tabs, wait_beside, windows_of_app
 from jarvis.tools.paths import check_again, must_exist, not_blocked, shown
 from jarvis.tools.writing import renew_page
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
     from jarvis.pc.base import AppEntry, Pc, WindowInfo
+    from jarvis.pc.beside import Presented, Share
     from jarvis.safety.approvals import Card
     from jarvis.safety.levels import Level, Ruling
     from jarvis.safety.urls import Draft
@@ -127,15 +140,14 @@ def tools(s: Services) -> list[Any]:
             )
         s.token.check()
         app = found[0]
-        if windows := windows_of_app(app.name, s.pc.windows()):
-            return f"{app.name} was already open{show(s, app.name, windows[0], 0, ' — ')}"
+        share = share_of(s)
+        if windows_of_app(app.name, s.pc.windows()):
+            shown_now = present_beside_jarvis(s.pc, share, s.token, of_app(app.name), 0)
+            return f"{app.name} was already open{shown_now.told(' — ')}"
         s.pc.open_app(app)
         s.apps.opened_at = time.monotonic()
-        window = new_window(s, app.name)
-        if window is None:
-            return f"Started {app.name}, but its window hasn't appeared yet."
-        # The first one may only be a picture that the app shows while it starts.
-        return f"Opened {app.name}{show(s, app.name, window, OPENING_SECONDS, ' and ')}"
+        shown_now = present_beside_jarvis(s.pc, share, s.token, of_app(app.name), OPENING_SECONDS)
+        return f"{'Started' if shown_now.how == 'missing' else 'Opened'} {app.name}{shown_now.told()}"
 
     @tool
     def close_app(name: str) -> str:
@@ -175,7 +187,8 @@ def tools(s: Services) -> list[Any]:
         Args:
             url: The full address, starting with https:// or http://.
         """
-        return f"Opened {open_page(s, url)} in the owner's browser."
+        address, end = open_page(s, url)
+        return f"Opened {address} in the owner's browser{end}"
 
     @tool
     def open_file(path: str) -> str:
@@ -202,15 +215,32 @@ def tools(s: Services) -> list[Any]:
             ),
         )
         check_again(s, {path: target})
-        s.pc.open_path(target.path)
-        s.apps.opened_at = time.monotonic()
-        return f"Opened {target.path}."
+        return f"Opened {target.path}{open_path(s, target.path)}"
 
     return [open_app, close_app, open_website, open_file]
 
 
-def open_page(s: Services, url: str) -> str:
-    """In the owner's browser, when the rules or the owner allow it. Gives back the whole address."""
+def share_of(s: Services) -> Share | None:
+    return s.desk.split_screen if s.desk else None
+
+
+def open_path(s: Services, path: Path) -> str:
+    """Opens a file or folder that may be opened, beside Jarvis. Gives back the end of the sentence that says so."""
+    return _open_beside(s, lambda: s.pc.open_path(path), shows_file(path))
+
+
+def _open_beside(s: Services, open_it: Callable[[], None], is_it: Callable[[WindowInfo], bool]) -> str:
+    def open_now() -> None:
+        open_it()
+        s.apps.opened_at = time.monotonic()
+
+    shown_now: Presented | None = open_beside_jarvis(s.pc, share_of(s), s.token, open_now, is_it)
+    return shown_now.told() if shown_now else "."
+
+
+def open_page(s: Services, url: str) -> tuple[str, str]:
+    """In the owner's browser, when the rules or the owner allow it. Gives back the whole address, and the end of the
+    sentence that says that it is open."""
     ruling, address = judge_url(url)
     if len(address) > LONGEST_ADDRESS and host_of(address) in (GMAIL, WHATSAPP):
         raise ToolFailed(TOO_LONG)
@@ -218,9 +248,7 @@ def open_page(s: Services, url: str) -> str:
         # Such as a search for what the owner has just named
         ruling = ALLOWED
     s.require(ruling, lambda level: address_card(address, ruling, level))
-    s.pc.open_url(address)
-    s.apps.opened_at = time.monotonic()
-    return address
+    return address, _open_beside(s, lambda: s.pc.open_url(address), has_tabs)
 
 
 def address_card(address: str, ruling: Ruling, level: Level, tool: str = "open_website") -> Card:
@@ -260,30 +288,6 @@ def _draft_card(draft: Draft, ruling: Ruling, level: Level) -> Card:
         spoken=OPEN_DRAFT.en,
         spoken_hindi=OPEN_DRAFT.hi,
     )
-
-
-def show(s: Services, name: str, window: WindowInfo, seconds: float, joint: str) -> str:
-    """Puts it beside Jarvis if the owner wants that, and in front. Gives back the end of the sentence that says so."""
-    share = s.desk.split_screen if s.desk else None
-    beside = wait_beside(name, s.pc, share, s.token, time.monotonic() + seconds) if share else None
-    if share and not beside:
-        # What was there at first may be gone by now.
-        window = next(iter(windows_of_app(name, s.pc.windows())), window)
-    if not s.pc.bring_to_front((beside or window).handle):
-        return ", but Windows didn't let Jarvis bring it to the front."
-    return f"{joint}{'put it beside Jarvis, so both can be seen' if beside else 'brought it to the front'}."
-
-
-def new_window(s: Services, name: str) -> WindowInfo | None:
-    """Waits for the window of an app that has just been started."""
-    until = time.monotonic() + OPENING_SECONDS
-    while True:
-        s.token.check()
-        if found := windows_of_app(name, s.pc.windows()):
-            return found[0]
-        if time.monotonic() >= until:
-            return None
-        s.token.wait(LOOK_EVERY)
 
 
 def _are_closed(s: Services, handles: set[int]) -> bool:

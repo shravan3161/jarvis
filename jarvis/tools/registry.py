@@ -182,7 +182,7 @@ class Services:
 
     def __post_init__(self) -> None:
         if self.viewer is None:
-            self.viewer = self.web.browser if self.web else OwnersBrowser(self.pc)
+            self.viewer = self.web.browser if self.web else OwnersBrowser(self.pc.open_url)
 
     def is_ordered(self, ruling: Ruling) -> bool:
         """Whether the owner has asked for just that in their own words."""

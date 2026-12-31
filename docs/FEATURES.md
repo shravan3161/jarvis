@@ -2,19 +2,42 @@
 
 The owner asked for these on 24 December 2026. They want them added one after another, automatically, and not all at once. Every feature goes through the same four agents: agent 1 writes `FEATURE-n-NAME.md`, agent 2 codes it, agent 3 tests it and sends failures back, agent 4 runs it for real. Code for a feature starts only when the one before it has passed. Its spec may be written earlier. So may parts of its code that stand on their own, outside the project.
 
+## Where things stand
+
+As of 31 December 2026, version 2.0.0. "Tests pass" means the automatic checkup of 31 December (commit 632e394). It uses stand-ins for the paid services, so it doesn't show that the real ones work. "Tried for real" is said only where that has happened.
+
 | No. | Feature | State |
 |---|---|---|
-| 0 | First version (`SPEC.md`) | complete since 25 December: everything that agent 4's first real run showed (about 45 requests in English and Hinglish, answered by a live Claude) is built in, and so are the findings of three reviewers. All groups of its tests have passed once. They run once more, together with those of 0b, 1 and 2 |
-| 0b | Hearing "Hey Jarvis" while it talks | `FEATURE-0B-INTERRUPT.md`; in the project since 25 December, 11:54. The part that takes Jarvis's own voice out of the microphone has passed (435 tests); the tests in real time run now, on the version with 1 and 2 |
-| 1 | ElevenLabs voice | `FEATURE-1-ELEVENLABS.md`; in the project since 25 December, 13:05 (1.1.0). Its trial with an imitation of the service has passed, with a spoken yes. Its tests run now. Never tried with a real key |
-| 2 | Hindi and Hinglish | `FEATURE-2-HINDI.md`; in the project since 25 December, 13:05 (1.2.0). 367 light tests have passed; the rest runs now |
-| 3 | Using other apps: click and type | `FEATURE-3-APPS.md`; written in a copy on top of 2. A reviewer has read all of it, and what they found is repaired. It is being tried in real windows on a hidden desktop. Two checks need the real screen for four minutes, and the owner's yes to that |
-| 4 | Meetings: join and take notes | `FEATURE-4-MEETINGS.md`; written in a copy, the last parts of the window are being joined to it; its tests have begun to run there |
-| 5 | Meetings: speak in them | `FEATURE-5-SPEAK.md`; the larger part is written in a copy, its tests too |
-| 8 | Files with a message, earlier conversations, documents with charts, speaking up first | `FEATURE-8-MORE.md`; asked for on 27 December, written and tested on a branch (`mind`), then joined with the new look |
-| 9 | Jobs that Jarvis does by itself at a set time | `FEATURE-9-PLANNED-JOBS.md`; on a branch (`plans`) on top of feature 8 |
-| 10 | Looking through the camera | `FEATURE-10-CAMERA.md`; in the joint version (`all`). Never tried with the real camera, because nobody has said yes to that |
-| 11 | Drawing posters, invitations, logos and diagrams | `FEATURE-11-DRAWING.md`; on a branch (`draw`) on top of the joint version |
+| 0 | First version (`SPEC.md`) | in the project. Agent 4 tried it for real on 25 December, with about 45 requests in English and Hinglish to a live Claude |
+| 0b | Hearing "Hey Jarvis" while it talks | `FEATURE-0B-INTERRUPT.md`; in the project. Two of the three tests in real time failed in the last checkup, on GitHub's machines. Still to be looked into |
+| 1 | ElevenLabs voice | `FEATURE-1-ELEVENLABS.md`; in the project, tests pass with an imitation of the service. **Never tried with a real key** |
+| 2 | Hindi and Hinglish | `FEATURE-2-HINDI.md`; in the project, the tests of the language pass. Spoken Hindi needs ElevenLabs, so it waits for the same real key |
+| 3 | Using other apps: click and type | `FEATURE-3-APPS.md`; in the project, tests pass |
+| 4 | Meetings: join and take notes | `FEATURE-4-MEETINGS.md`; **not in this project yet.** The specification is here, the code isn't. Links to Google Meet only open in the browser |
+| 5 | Meetings: speak in them | `FEATURE-5-SPEAK.md`; not in this project yet, needs 4 |
+| 6 | Another model | `FEATURE-6-MODEL.md`; in the project: a panel to choose the Claude model, and "Auto" |
+| 8 | Files with a message, earlier conversations, documents with charts, speaking up first | `FEATURE-8-MORE.md`; in the project, tests pass |
+| 9 | Jobs that Jarvis does by itself at a set time | `FEATURE-9-PLANNED-JOBS.md`; in the project, tests pass |
+| 10 | Looking through the camera | `FEATURE-10-CAMERA.md`; in the project, tests pass. **Tried for real** with the laptop's camera on 31 December |
+| 11 | Drawing posters, invitations, logos and diagrams | `FEATURE-11-DRAWING.md`; in the project, tests pass |
+| | Websites | `FEATURE-SITES.md`; in the project, tests pass |
+| | Jarvis's own browser, WhatsApp, videos and pictures | `FEATURE-WEB.md`; in the project, the tests of the browser and WhatsApp pass with stand-ins |
+
+## New since 30 December
+
+- **Calm UI.** One quiet window instead of the neon radar, which is gone: the day and the PC at the left, the conversation in the middle, what Jarvis does and did at the right.
+- **Settings drawer.** "Settings" at the top right, or Ctrl+comma: connections, voice, model and general settings in one place. It never shows a key.
+- **Apps beside Jarvis (Auto Split-Screen).** What Jarvis opens gets the left 70 percent of the screen, and Jarvis is a narrow panel beside it. This now goes one way for everything, `jarvis/pc/beside.py`: apps, web pages, email drafts, files, and the app that `use_app` works in. "Open apps beside Jarvis" switches it off.
+- **Spotify shortcut.** `play_on_spotify` searches for a song, presses play and checks what is playing, without the slower `use_app`.
+
+## Still open
+
+- **Real ElevenLabs key**: speaking, listening, and spoken Hindi with the real service.
+- **Google Meet**: first the code of features 4 and 5 has to come into this project, then a trial in a real meeting.
+- **"Hey Jarvis" while it talks**: the two tests that failed, and a trial on the laptop.
+- **Tests of the old neon window**: about 330 failures in the last checkup came from eight test files of the window. Most still expect the old look. Those about text that is cut off and about contrast have to be looked at one by one, because they may show real flaws.
+
+# What was planned for features 2 to 5
 
 ## 2. Hindi and Hinglish
 

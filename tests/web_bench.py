@@ -83,7 +83,7 @@ class WebBench:
         self.downloads = Downloads(self.bench.paths.home / "Downloads")
         self.window = HeadlessWindow(edge, self.downloads, site, addresses)
         self.stage = HeadlessWindow(edge, self.downloads, site, addresses)
-        self.browser = Browser(self.window, self.stage, self.downloads, OwnersBrowser(self.bench.pc))
+        self.browser = Browser(self.window, self.stage, self.downloads, OwnersBrowser(self.bench.pc.open_url))
         self.script = Script([[finish()]])
         self.told: list[Line] = []
         web = WebWorker(self.browser, client=lambda: self.script, plain=lambda: False, model=lambda: Settings().model, meter=Meter())

@@ -24,6 +24,7 @@ from jarvis.safety.files import judge_open, judge_read, resolve
 from jarvis.safety.levels import ALLOWED, Level, Ruling, strictest
 from jarvis.safety.orders import is_dictated
 from jarvis.safety.untrusted import untrusted
+from jarvis.tools.apps import open_path
 from jarvis.tools.paths import check_again, must_be_file, must_exist, not_blocked, shown, size_text
 from jarvis.whatsapp.names import BEHIND_THE_NAME, as_number, is_run, number_as_said, tokens
 from jarvis.whatsapp.page import NoSuchNumber, NotFound
@@ -422,4 +423,4 @@ def _show(s: Services, files: list[Path], folder: Path) -> None:
     """Opens one file with its usual program, and for several their folder."""
     for path in files[:1] if len(files) == 1 else [folder]:
         if judge_open(resolve(str(path), s.paths), s.paths).level == Level.ALLOW:
-            s.pc.open_path(path)
+            open_path(s, path)

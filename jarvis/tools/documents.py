@@ -13,6 +13,7 @@ from jarvis.pc.base import PcProblem
 from jarvis.printing import print_page
 from jarvis.safety.approvals import Block, make_card
 from jarvis.safety.files import ending, judge_write, resolve
+from jarvis.tools.apps import open_path
 from jarvis.tools.files import pictures_of_owner
 from jarvis.tools.paths import check_again, must_be_file, not_blocked, shown
 from jarvis.tools.writing import already_there, keep_old_version, write_new
@@ -127,11 +128,10 @@ def _insets(s: Services, content: str) -> dict[str, Inset]:
 
 def opened(s: Services, target: Target) -> str:
     try:
-        s.pc.open_path(target.path)
+        return f"It is open now{open_path(s, target.path)}"
     except PcProblem as problem:
         # The file is there all the same.
         return f"It couldn't be opened: {problem}"
-    return "It is open now."
 
 
 def file_card(

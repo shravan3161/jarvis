@@ -64,8 +64,8 @@ def tools(s: Services) -> list[Any]:
             page = desk.headline(headline)
             if not page:
                 raise ToolFailed(OTHER_NEWS)
-            open_page(s, page["url"])
-            return f"Opened headline {headline} in the owner's browser."
+            _, end = open_page(s, page["url"])
+            return f"Opened headline {headline} in the owner's browser{end}"
         try:
             found = desk.news_about(topic, language)
         except WebProblem as failed:

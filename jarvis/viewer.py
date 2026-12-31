@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from jarvis.pc.base import Pc
+    from collections.abc import Callable
 
 
 class Viewer(Protocol):
@@ -16,8 +16,8 @@ class Viewer(Protocol):
 class OwnersBrowser:
     """The owner's own browser, as long as Jarvis has no window of its own for pages."""
 
-    def __init__(self, pc: Pc) -> None:
-        self._pc = pc
+    def __init__(self, open_url: Callable[[str], None]) -> None:
+        self._open_url = open_url
 
     def show(self, address: str, title: str = "") -> None:
-        self._pc.open_url(address)
+        self._open_url(address)
