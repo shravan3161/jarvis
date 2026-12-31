@@ -1034,13 +1034,15 @@ function placePop() {
   const box = get("pop").getBoundingClientRect();
   const from = pop.trigger.getBoundingClientRect();
   const edge = 10;
+  // Never behind the strip, also when the thing itself isn't shown and so has no place
+  const highest = get("strip").getBoundingClientRect().bottom + edge;
   const isRoomRight = from.right + edge + box.width < innerWidth - edge;
   const isLow = from.height < 40;
   // Below a small thing, beside a large one
   const left = isLow ? from.left : isRoomRight ? from.right + edge : from.left - box.width - edge;
   const top = isLow ? from.bottom + edge : from.top;
   get("pop").style.left = `${Math.max(edge, Math.min(left, innerWidth - box.width - edge))}px`;
-  get("pop").style.top = `${Math.max(edge, Math.min(top, innerHeight - box.height - edge))}px`;
+  get("pop").style.top = `${Math.max(highest, Math.min(top, innerHeight - box.height - edge))}px`;
 }
 
 function closePop() {

@@ -5,20 +5,6 @@ on:
   schedule:
     - cron: "17 3 * * 1"      # Mondays, 8:47 in India. GitHub only does this for the file on the main branch.
   workflow_dispatch:
-  push:
-    paths:
-      - "jarvis/**"
-      - "app/**"
-      - "installer/**"
-      - "samples/**"
-      - "site/**"
-      - "tests/**"
-      - "pytest.ini"
-      - "requirements.txt"
-      - "Start Jarvis.bat"
-      - "Set up Jarvis.bat"
-      - ".github/checkup.py"
-      - ".github/workflows/jarvis-checkup.yml"
 
 permissions:
   contents: read

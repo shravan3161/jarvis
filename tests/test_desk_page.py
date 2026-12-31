@@ -107,6 +107,7 @@ BUTTONS: dict[str, tuple[list[list[Any]], str]] = {
     "#stop": ([["stop"]], ""), "#ring": ([["talk"]], ""), "#send": ([["send_text", "Hello"]], ""), "#voice-name": ([["open_voice_panel"]], ""),
     "#model-name": ([["open_model_panel"]], ""), "#talks": ([["open_talks"]], ""), "#attach": ([], 'document.body.dataset.files === "asked"'),
     "#date": ([], f"pop: {day_words(TODAY)}"), "#clock": ([], "pop: Timer and reminders"), "#city": ([], "pop: Weather for"), "#sky": ([], "pop: New Delhi, partly cloudy"),
+    "#wave": ([["talk"]], ""), "#settings": ([["open_settings"]], ""), "#recent-all": ([["open_talks"]], ""), "#remind": ([], f"pop: {day_words(TODAY)}"),
     "#topic": ([], "pop: News"), "#colours": ([], "pop: Colours"), "#links-edit": ([], "pop: Your links"),
     **{f"#{name}": (desk("programs", True), "pop: What is using this PC") for name in ("cpu", "ram", "fan-system")},
     "#fan-disks": (desk("windows_page", "pc"), ""), "#fan-usb": (desk("usb"), ""), "#energy": (desk("windows_page", "battery"), ""),

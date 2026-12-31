@@ -324,6 +324,8 @@
   .notice.reminder { border-color: color-mix(in srgb, var(--neon) 45%, var(--line)); }
   #countdown { font-size: max(13px, 1.35rem); }
   #countdown.last { border: 1px solid var(--red); color: var(--text); background: var(--raised); }
+  /* Below the strip, with 10px above and below it, see placePop */
+  #pop { max-height: calc(100vh - max(40px, 4.2rem) - 20px); }
   :is(#launcher, #pop, #card) { border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); box-shadow: 0 16px 48px rgb(0 0 0 / 45%); }
   #card { border-color: color-mix(in srgb, var(--neon) 55%, var(--line)); }
   .card-head { padding-top: 1.6rem; background: none; }
